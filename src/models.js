@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import {
   FORMS, DNA_DROP_INFO, HUNTER_FAT_MAX, HUNTER_FAT_SCALE_MULT,
-} from './config.js?v=20261222w';
-import { clamp, lerp, damp, easeInOutQuad } from './utils.js?v=20261222w';
+} from './config.js?v=20261222x';
+import { clamp, lerp, damp, easeInOutQuad } from './utils.js?v=20261222x';
 
 // ---------------------------------------------------------------------------
 // Shared helpers
@@ -1622,7 +1622,7 @@ export function createHunterBossModel() {
     rider.add(arm);
     const hand = new THREE.Mesh(UNIT_SPHERE, skinMat);
     hand.scale.set(0.09, 0.09, 0.09);
-    hand.position.set(s * 0.36, 2.61, 0.52);
+    hand.position.set(s === 1 ? 0.6 : 0.3, 2.61, 0.54);
     rider.add(hand);
   }
   // legs astride the horse
@@ -1642,7 +1642,10 @@ export function createHunterBossModel() {
 
   // ---------------- minigun ----------------
   const gun = new THREE.Group();
-  gun.position.set(0.14, 2.74, 0.46);
+  // Mounted on the rider's right side so the long barrel cluster clears the
+  // horse's neck and head instead of clipping through them.
+  gun.position.set(0.64, 2.74, 0.46);
+  gun.rotation.y = 0.07;
   group.add(gun);
   const gunBody = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.32, 0.56), gunMat);
   gunBody.position.set(0, 0, -0.04);
