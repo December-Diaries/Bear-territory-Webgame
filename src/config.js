@@ -1,0 +1,344 @@
+import { clamp, weighted, shuffle } from './utils.js';
+
+export const MAX_DAYS = 10;
+export const TERRITORY_RADIUS = 31.5;
+export const SPAWN_RADIUS = 32.5;
+export const WORLD_LIMIT = 38;
+
+// ---------------------------------------------------------------------------
+// The three coats. Every form can clear every night; each just bends the
+// fight in a different direction.
+// ---------------------------------------------------------------------------
+
+export const FORM_ORDER = ['grizzly', 'polar', 'black'];
+
+export const FORMS = {
+  grizzly: {
+    id: 'grizzly',
+    name: 'Grizzly',
+    title: 'Earthshaker',
+    key: '1',
+    css: '#d68a45',
+    glow: 0xffb45a,
+    auraCss: '#ffb45a',
+    speed: 5.15,
+    attackDamage: 38,
+    attackCooldown: 0.8,
+    attackRange: 3.35,
+    attackArc: 1.12,
+    knockback: 2.6,
+    resist: 0.25,
+    abilityName: 'Quake Slam',
+    abilityDesc: 'Slam the earth, damaging and stunning every zombie nearby.',
+    abilityCooldown: 8,
+    morphDuration: 0.55,
+    aura: 'ember',
+    // visual palette for the bear rig
+    scale: 1.1,
+    hump: 1.0,
+    legThick: 1.12,
+    colors: {
+      body: 0x7d4b23,
+      bodyDark: 0x523017,
+      belly: 0xa06d3f,
+      muzzle: 0xc49a63,
+      earInner: 0x8c5a4a,
+      eye: 0xffd27a,
+    },
+  },
+  polar: {
+    id: 'polar',
+    name: 'Polar',
+    title: "Winter's Breath",
+    key: '2',
+    css: '#8fd3ef',
+    glow: 0x8fe4ff,
+    auraCss: '#8fe4ff',
+    speed: 5.55,
+    attackDamage: 28,
+    attackCooldown: 0.55,
+    attackRange: 3.05,
+    attackArc: 1.04,
+    knockback: 1.5,
+    resist: 0.1,
+    abilityName: 'Glacial Roar',
+    abilityDesc: 'Freeze nearby zombies solid. Frozen prey takes extra damage.',
+    abilityCooldown: 9,
+    morphDuration: 0.55,
+    aura: 'frost',
+    auraRadius: 5,
+    slowFactor: 0.78,
+    scale: 1.05,
+    hump: 0.22,
+    legThick: 1.0,
+    colors: {
+      body: 0xe9f2f8,
+      bodyDark: 0xbdd3e4,
+      belly: 0xf8fcff,
+      muzzle: 0xd8e7f3,
+      earInner: 0xb3c8dc,
+      eye: 0x7fe0ff,
+    },
+  },
+  black: {
+    id: 'black',
+    name: 'Black Bear',
+    title: 'Nightstep',
+    key: '3',
+    css: '#b595e8',
+    glow: 0xb994ff,
+    auraCss: '#b994ff',
+    speed: 6.75,
+    attackDamage: 22,
+    attackCooldown: 0.42,
+    attackRange: 2.85,
+    attackArc: 1.0,
+    knockback: 1.0,
+    resist: 0.05,
+    abilityName: 'Shadow Dash',
+    abilityDesc: 'Dash through zombies, striking them while passing unharmed.',
+    abilityCooldown: 4.5,
+    morphDuration: 0.42,
+    aura: 'shadow',
+    scale: 0.95,
+    hump: 0.12,
+    legThick: 0.9,
+    colors: {
+      body: 0x30273b,
+      bodyDark: 0x1a1424,
+      belly: 0x4e3e60,
+      muzzle: 0x9a7862,
+      earInner: 0x5a476b,
+      eye: 0xcba6ff,
+    },
+  },
+};
+
+// ---------------------------------------------------------------------------
+// Zombies
+// ---------------------------------------------------------------------------
+
+export const ZOMBIE_TYPES = {
+  walker: {
+    name: 'Infected', model: 'humanoid', hp: 36, speed: 1.82, damage: 9, infect: 18,
+    attackCooldown: 1.15, range: 1.35, radius: 0.55, scale: 1, knockRes: 0, stunRes: 0,
+  },
+  runner: {
+    name: 'Runner', model: 'humanoid', hp: 24, speed: 3.55, damage: 6, infect: 12,
+    attackCooldown: 0.85, range: 1.25, radius: 0.44, scale: 0.9, knockRes: 0, stunRes: 0,
+  },
+  brute: {
+    name: 'Brute', model: 'humanoid', hp: 112, speed: 1.16, damage: 17, infect: 28,
+    attackCooldown: 1.7, range: 1.65, radius: 0.86, scale: 1.46, knockRes: 0.65, stunRes: 0.35,
+  },
+  z_wolf: {
+    name: 'Infected Wolf', model: 'z_wolf', hp: 88, speed: 3.85, damage: 12, infect: 22,
+    attackCooldown: 0.85, range: 1.55, radius: 0.6, scale: 1.0, knockRes: 0.08, stunRes: 0,
+  },
+  z_boar: {
+    name: 'Infected Boar', model: 'z_boar', hp: 132, speed: 2.95, damage: 17, infect: 26,
+    attackCooldown: 1.2, range: 1.65, radius: 0.72, scale: 1.05, knockRes: 0.45, stunRes: 0.1,
+  },
+  z_elk: {
+    name: 'Infected Elk', model: 'z_elk', hp: 168, speed: 2.45, damage: 22, infect: 30,
+    attackCooldown: 1.35, range: 1.95, radius: 0.82, scale: 1.08, knockRes: 0.5, stunRes: 0.3,
+  },
+  z_rabbit: {
+    name: 'Infected Hare', model: 'z_rabbit', hp: 16, speed: 3.25, damage: 4, infect: 6,
+    attackCooldown: 0.8, range: 0.95, radius: 0.32, scale: 1.05, knockRes: 0, stunRes: 0,
+  },
+};
+
+export const DAY_HP_SCALE = (day) => 1 + (day - 1) * 0.085;
+export const DAY_DMG_SCALE = (day) => 1 + (day - 1) * 0.055;
+export const DAY_SPEED_SCALE = (day) => 1 + (day - 1) * 0.015;
+
+// ---------------------------------------------------------------------------
+// Wild animals (can be infected or saved)
+// ---------------------------------------------------------------------------
+
+export const ANIMALS = {
+  wolf: {
+    name: 'Wolf', css: '#9aa4b5', hp: 70, speed: 5.3, damage: 12, cooldown: 0.85, range: 1.75,
+    radius: 0.58, zombieType: 'z_wolf', bodyCss: '#9aa4b5',
+  },
+  boar: {
+    name: 'Boar', css: '#c08b5c', hp: 105, speed: 4.5, damage: 18, cooldown: 1.1, range: 1.9,
+    radius: 0.66, zombieType: 'z_boar', bodyCss: '#b07a4e',
+  },
+  elk: {
+    name: 'Elk', css: '#d3aa6f', hp: 150, speed: 4.2, damage: 22, cooldown: 1.3, range: 2.15,
+    radius: 0.78, zombieType: 'z_elk', bodyCss: '#d3aa6f',
+  },
+};
+
+export const ALLY_NAMES = [
+  'Bramble', 'Moss', 'Juniper', 'Ash', 'Hazel', 'Flint', 'Rowan',
+  'Willow', 'Thistle', 'Sorrel', 'Bracken', 'Pebble', 'Cedar', 'Ember',
+];
+
+export const MAX_TRUST = 5;
+export const TRUST_COLORS = ['#f0b565', '#f6d47a', '#ffe7a3', '#fff1c9', '#fff9e6'];
+
+// ---------------------------------------------------------------------------
+// Rewards — one random gift from the forest each dawn.
+// ---------------------------------------------------------------------------
+
+export const REWARDS = [
+  {
+    id: 'honey', title: 'Wild Honey', icon: '🍯', color: '#f2be5c',
+    desc: '+10 max vitality and a full heal. Sticky, golden, worth it.',
+    apply: (game) => {
+      game.player.maxHp += 10;
+      game.player.hp = game.player.maxHp;
+    },
+  },
+  {
+    id: 'thickhide', title: 'Thick Hide', icon: '🛡️', color: '#c79a6b',
+    desc: '+20 max vitality and recover 25 health.',
+    apply: (game) => {
+      game.player.maxHp += 20;
+      game.player.hp = Math.min(game.player.maxHp, game.player.hp + 25);
+    },
+  },
+  {
+    id: 'claws', title: 'Honed Claws', icon: '🐾', color: '#e9a45c',
+    desc: '+12% swipe damage in every form.',
+    apply: (game) => { game.player.damageMult += 0.12; },
+  },
+  {
+    id: 'stride', title: 'Forest Stride', icon: '💨', color: '#a8d98a',
+    desc: '+8% movement speed in every form.',
+    apply: (game) => { game.player.speedMult += 0.08; },
+  },
+  {
+    id: 'breath', title: 'Deep Breath', icon: '🫁', color: '#9ad7c8',
+    desc: 'All form abilities recover 15% faster.',
+    apply: (game) => { game.player.abilityCdMult = Math.max(0.45, game.player.abilityCdMult * 0.85); },
+  },
+  {
+    id: 'quake', title: "Earthshaker's Fury", icon: '⛰️', color: '#d68a45',
+    desc: 'Quake Slam reaches 1.2m further and deals +18 damage.',
+    apply: (game) => {
+      game.player.grizzlyRadiusBonus += 1.2;
+      game.player.grizzlyDamageBonus += 18;
+    },
+  },
+  {
+    id: 'frost', title: "Winter's Heart", icon: '❄️', color: '#8fd3ef',
+    desc: 'Glacial Roar freezes for +1.2s and its chill aura reaches 1.6m further.',
+    apply: (game) => {
+      game.player.polarFreezeBonus += 1.2;
+      game.player.polarAuraBonus += 1.6;
+    },
+  },
+  {
+    id: 'shadow', title: 'Nightstep', icon: '🌑', color: '#b595e8',
+    desc: 'Shadow Dash travels 2.5m further, strikes for +10, and recovers faster.',
+    apply: (game) => {
+      game.player.blackDashBonus += 2.5;
+      game.player.blackDamageBonus += 10;
+      game.player.blackCdBonus += 1.2;
+    },
+  },
+  {
+    id: 'blessing', title: "Forest's Blessing", icon: '🌿', color: '#93cf86',
+    desc: 'Your animal allies gain +20% damage and +15% health.',
+    apply: (game) => { game.allyBuff += 0.2; },
+  },
+  {
+    id: 'pelt', title: 'Iron Pelt', icon: '🪵', color: '#b99a7a',
+    desc: 'Take 10% less damage from every source.',
+    apply: (game) => { game.player.resistBonus = Math.min(0.35, game.player.resistBonus + 0.1); },
+  },
+  {
+    id: 'regen', title: 'Slow Regrowth', icon: '🌱', color: '#9ed58c',
+    desc: 'Regenerate 1.1 vitality per second through the night.',
+    apply: (game) => { game.player.regen += 1.1; },
+  },
+  {
+    id: 'salmon', title: 'Moonlit Salmon', icon: '🐟', color: '#7fc7e8',
+    desc: '+5 max vitality and recover 60% of your maximum health.',
+    apply: (game) => {
+      game.player.maxHp += 5;
+      game.player.hp = Math.min(game.player.maxHp, game.player.hp + Math.ceil(game.player.maxHp * 0.6));
+    },
+  },
+];
+
+// ---------------------------------------------------------------------------
+// Day / wave composition
+// ---------------------------------------------------------------------------
+
+export function buildDayWaves(day) {
+  const total = 5 + day * 2; // day 1 → 7, day 10 → 25
+  const bruteCount = day >= 5 ? Math.min(3, Math.floor((day - 3) / 2)) : 0;
+  const runnerCount = day >= 3 ? Math.round(total * (0.14 + (day - 3) * 0.012)) : 0;
+  const walkerCount = total - bruteCount - runnerCount;
+  const waveCount = day <= 3 ? 3 : day <= 7 ? 4 : 5;
+
+  const waves = Array.from({ length: waveCount }, () => []);
+  const weights = Array.from({ length: waveCount }, (_, i) => 0.75 + i * 0.4);
+  const totalW = weights.reduce((a, b) => a + b, 0);
+  const counts = weights.map((w) => Math.max(1, Math.round((total * w) / totalW)));
+
+  let sum = counts.reduce((a, b) => a + b, 0);
+  let idx = waveCount - 1;
+  while (sum < total) { counts[idx]++; sum++; idx = idx > 0 ? idx - 1 : waveCount - 1; }
+  while (sum > total) {
+    if (counts[idx] > 1) { counts[idx]--; sum--; }
+    idx = idx > 0 ? idx - 1 : waveCount - 1;
+  }
+
+  const nonBrutes = shuffle([
+    ...Array(walkerCount).fill('walker'),
+    ...Array(runnerCount).fill('runner'),
+  ]);
+  const brutes = Array(bruteCount).fill('brute');
+  let p = 0;
+  let brutesLeft = brutes.length;
+
+  for (let w = 0; w < waveCount; w++) {
+    for (let k = 0; k < counts[w]; k++) {
+      const remainingSlots = counts[w] - k;
+      const lateWave = w >= waveCount - Math.max(2, Math.ceil(bruteCount / 2));
+      const shouldBrute = brutesLeft > 0 && lateWave && (remainingSlots <= brutesLeft || w === waveCount - 1 || Math.random() < 0.45);
+      if (shouldBrute) {
+        waves[w].push('brute');
+        brutesLeft--;
+      } else if (p < nonBrutes.length) {
+        waves[w].push(nonBrutes[p++]);
+      } else if (brutesLeft > 0) {
+        waves[w].push('brute');
+        brutesLeft--;
+      } else {
+        waves[w].push('walker');
+      }
+    }
+  }
+  return waves;
+}
+
+export function dailyWildAnimals(day) {
+  const list = [];
+  // Larger animals grow warier as the nights drag on, so they show up less
+  // often — each sighting is worth protecting.
+  const firstChance = clamp(1.02 - (day - 1) * 0.065, 0.45, 1);
+  if (Math.random() > firstChance) return list;
+
+  const pool = [
+    ['wolf', 4],
+    ['boar', 4],
+    ['elk', day >= 2 ? 2 + day * 0.25 : 0],
+  ];
+  list.push(weighted(pool));
+
+  const secondChance = day <= 2 ? 0.5 : clamp(0.46 - (day - 2) * 0.045, 0.1, 0.46);
+  if (Math.random() < secondChance) list.push(weighted(pool));
+  return list;
+}
+
+export function rollReward() {
+  // Weighted slightly against repeats of the same id across a run via game-side filter.
+  return REWARDS[Math.floor(Math.random() * REWARDS.length)];
+}

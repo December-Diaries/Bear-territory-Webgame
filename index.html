@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bearhold — Three Coats</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.js" } }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas"></canvas>
+    <div id="vignette"></div>
+    <div id="damage-flash"></div>
+    <div id="float-layer"></div>
+
+    <!-- ===================== HUD ===================== -->
+    <div id="hud" class="hidden">
+      <div class="hud-top-left glass">
+        <div class="day-row"><span id="hud-day">Day 1</span><span class="day-total">/ 10</span></div>
+        <div class="phase-row"><span id="hud-phase">Dusk</span><span class="dot"></span><span id="hud-wave">Wave 1 / 3</span></div>
+        <div class="enemy-row"><span class="enemy-icon"></span><span id="hud-enemies">0 threats remain</span></div>
+        <div class="wave-pips" id="wave-pips"></div>
+      </div>
+
+      <div class="hud-top-right">
+        <div class="top-buttons">
+          <button id="btn-mute" class="icon-btn glass" title="Mute (M)">♪</button>
+          <button id="btn-pause" class="icon-btn glass" title="Pause (P)">❚❚</button>
+        </div>
+        <div id="allies-panel" class="glass hidden">
+          <div class="panel-title">Territory allies</div>
+          <div id="allies-list"></div>
+        </div>
+      </div>
+
+      <div id="banner" class="hidden">
+        <div id="banner-kicker"></div>
+        <div id="banner-title"></div>
+        <div id="banner-sub"></div>
+      </div>
+
+      <div id="toasts"></div>
+
+      <div id="channel-prompt" class="hidden">
+        <div class="channel-text">Hold <kbd>E</kbd> to soothe the <span id="channel-animal">Wolf</span></div>
+        <div class="channel-bars">
+          <div class="mini-bar calm"><i id="channel-calm"></i></div>
+          <div class="mini-bar corrupt"><i id="channel-corrupt"></i></div>
+        </div>
+        <div class="channel-legend"><span>trust</span><span>infection</span></div>
+      </div>
+
+      <div class="hud-bottom-left glass">
+        <div class="hp-head"><span class="hp-label">Vitality</span><span id="hud-hp-text">100 / 100</span></div>
+        <div class="hp-bar"><i id="hud-hp-fill"></i></div>
+        <div id="hud-regen" class="hud-note hidden"></div>
+      </div>
+
+      <div class="hud-bottom-center">
+        <div id="form-cards"></div>
+        <div class="action-hints">
+          <span><kbd>LMB</kbd> / <kbd>Space</kbd> Swipe</span>
+          <span><kbd>RMB</kbd> / <kbd>F</kbd> Ability</span>
+          <span><kbd>Q</kbd> Shift form</span>
+        </div>
+      </div>
+
+      <div class="hud-bottom-right glass controls-card">
+        <div class="panel-title">Controls</div>
+        <div><kbd>WASD</kbd> Move</div>
+        <div><kbd>Mouse</kbd> Look <span class="dim">· click to capture</span></div>
+        <div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> Grizzly / Polar / Black</div>
+        <div><kbd>E</kbd> Hold to soothe an animal</div>
+        <div><kbd>P</kbd> Pause <span class="dim">·</span> <kbd>M</kbd> Mute</div>
+      </div>
+    </div>
+
+    <!-- ===================== START ===================== -->
+    <div id="overlay-start" class="overlay overlay-start">
+      <div class="start-wrap">
+        <div class="start-panel">
+          <div class="eyebrow">A three-form survival tale</div>
+          <h1>BEARHOLD</h1>
+          <div class="subtitle">Keeper of the Three Coats</div>
+          <p class="lore">
+            The forest is yours. When night falls, the infected claw at its edges — and the
+            animals who live here are counting on you. Hold the territory for
+            <strong>ten nights</strong>.
+          </p>
+          <div class="form-intro" id="start-forms"></div>
+          <div class="start-mechanics">
+            <div><span class="mech-dot amber"></span> Zombies infect wild animals. Keep them safe, or soothe them with <kbd>E</kbd> to earn their trust.</div>
+            <div><span class="mech-dot gold"></span> Saved animals join your defence the next night.</div>
+            <div><span class="mech-dot green"></span> Every dawn grants a random gift from the forest.</div>
+          </div>
+          <button id="btn-start" class="btn-primary">Enter the Forest</button>
+          <div class="footnote">Click to capture your mouse for looking around. Press <kbd>Esc</kbd> or <kbd>P</kbd> to pause.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================== REWARD ===================== -->
+    <div id="overlay-reward" class="overlay overlay-dim hidden">
+      <div class="reward-wrap glass-strong">
+        <div class="eyebrow" id="reward-eyebrow">Dawn breaks</div>
+        <div class="reward-card" id="reward-card">
+          <div class="reward-icon" id="reward-icon">🍯</div>
+          <div class="reward-body">
+            <div class="reward-kicker">The forest offers a gift</div>
+            <h2 id="reward-title">Wild Honey</h2>
+            <p id="reward-desc"></p>
+            <div class="reward-tag" id="reward-tag"></div>
+          </div>
+        </div>
+        <div id="reward-allies" class="reward-allies"></div>
+        <button id="btn-reward" class="btn-primary">Continue to Day 2</button>
+      </div>
+    </div>
+
+    <!-- ===================== PAUSE ===================== -->
+    <div id="overlay-pause" class="overlay overlay-dim hidden">
+      <div class="modal glass-strong">
+        <div class="eyebrow">The forest waits</div>
+        <h2>Paused</h2>
+        <div class="pause-controls">
+          <div><kbd>WASD</kbd><span>Move through the territory</span></div>
+          <div><kbd>Mouse</kbd><span>Look around</span></div>
+          <div><kbd>LMB</kbd> / <kbd>Space</kbd><span>Claw swipe</span></div>
+          <div><kbd>RMB</kbd> / <kbd>F</kbd><span>Form ability</span></div>
+          <div><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> / <kbd>Q</kbd><span>Switch bear form</span></div>
+          <div><kbd>E</kbd><span>Hold near an animal to soothe it</span></div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-resume" class="btn-primary">Resume</button>
+          <button id="btn-pause-restart" class="btn-ghost">Restart run</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================== DEFEAT ===================== -->
+    <div id="overlay-defeat" class="overlay overlay-dim hidden">
+      <div class="modal glass-strong">
+        <div class="eyebrow danger">The territory is overrun</div>
+        <h2>The Forest Falls</h2>
+        <p class="modal-lore" id="defeat-lore">The infected swallowed the clearing at nightfall.</p>
+        <div class="stats-grid" id="defeat-stats"></div>
+        <div class="modal-actions">
+          <button id="btn-defeat-restart" class="btn-primary">Rise Again</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================== VICTORY ===================== -->
+    <div id="overlay-victory" class="overlay overlay-dim hidden">
+      <div class="modal glass-strong victory-modal">
+        <div class="eyebrow gold">Ten nights endured</div>
+        <h2>The Forest Endures</h2>
+        <p class="modal-lore">Dawn breaks on a territory that still knows your name. The three coats are yours, and so is the forest.</p>
+        <div class="stats-grid" id="victory-stats"></div>
+        <div class="reward-card victory-gift" id="victory-gift">
+          <div class="reward-icon" id="victory-gift-icon">🌿</div>
+          <div class="reward-body">
+            <div class="reward-kicker">Final gift of the forest</div>
+            <h3 id="victory-gift-title">Forest's Blessing</h3>
+            <p id="victory-gift-desc"></p>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-victory-restart" class="btn-primary">Begin a New Run</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
