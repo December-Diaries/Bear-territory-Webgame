@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Bearhold — Keeper of the Wilds</title>
-  <link rel="stylesheet" href="./styles.css?v=20261222j" />
+  <link rel="stylesheet" href="./styles.css?v=20261222k" />
   <script type="importmap">
     { "imports": { "three": "./vendor/three.module.js" } }
   </script>
@@ -138,18 +138,80 @@
             it. Survive until dawn, protect the animals who live here, and hold the territory for
             <strong>ten nights</strong>.
           </p>
-          <div class="form-intro" id="start-forms"></div>
-          <div class="start-mechanics">
-            <div><span class="mech-dot amber"></span> The night is a survival timer. Surviving enemies fall back and return tomorrow with more experience.</div>
-            <div><span class="mech-dot gold"></span> Hold <kbd>E</kbd> to soothe wild animals. Allies grow in trust and evolve into Guardian forms at 3★.</div>
-            <div><span class="mech-dot green"></span> Pick 3 forms each night. Chain different abilities for Combos — repeating one form is strained.</div>
-            <div><span class="mech-dot purple"></span> Hunters fire straight bolts you can sidestep. They poach wildlife too — a fed hunter returns fatter the next night.</div>
-            <div><span class="mech-dot purple"></span> Poachers carry Panda and Sloth Bear DNA. Defeat them, collect the sample and unlock new forms.</div>
-            <div><span class="mech-dot amber"></span> Zombies rot and surge in packs; their boss, The Harebinder, throws infected hares. Hunters sweep in as squads, aim telegraphed shots and lay snares.</div>
-            <div><span class="mech-dot green"></span> At each dawn the Marketman sells three permanent boons of Common to Legendary rarity — pick one. In Aggression your wolf howls, boar dashes and elk sweeps every few hits.</div>
+          <div class="start-actions">
+            <button id="btn-start" class="btn-hero">Enter the Forest</button>
+            <button id="btn-howto" class="btn-ghost btn-howto">How to Play</button>
           </div>
-          <button id="btn-start" class="btn-primary">Enter the Forest</button>
-          <div class="footnote"><kbd>WASD</kbd> to move · mouse looks around during play · <kbd>Esc</kbd> or <kbd>P</kbd> frees the cursor to pause.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================== HOW TO PLAY ===================== -->
+    <div id="overlay-help" class="overlay overlay-dim hidden">
+      <div class="help-wrap glass-strong" role="dialog" aria-modal="true" aria-labelledby="help-title">
+        <div class="help-head">
+          <div>
+            <div class="eyebrow">Field guide</div>
+            <h2 id="help-title">How to Play</h2>
+          </div>
+          <button id="btn-help-close" class="icon-btn glass" title="Close (Esc)" aria-label="Close How to Play">✕</button>
+        </div>
+        <div class="help-grid">
+          <section class="help-card">
+            <h3>The Goal</h3>
+            <p>Hold the territory for <b>ten nights</b>. Survive each night's timer until dawn — enemies fall back and return stronger tomorrow.</p>
+            <p>At every dawn you recover a standard <b>+30 health</b> (capped at your maximum), then the <b>Marketman</b> offers three permanent boons with <b>Common, Rare, Epic or Legendary</b> rarity. Pick one — for example <b>Cool Sunglasses</b> (Epic) heal 10 health every 10 seconds.</p>
+          </section>
+          <section class="help-card help-controls">
+            <h3>Controls</h3>
+            <div class="help-keys">
+              <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Move relative to the camera</span></div>
+              <div><kbd>Mouse</kbd><span>Look around — captured in play, freed on menus</span></div>
+              <div><kbd>LMB</kbd> / <kbd>Space</kbd><span>Claw swipe</span></div>
+              <div><kbd>RMB</kbd> / <kbd>F</kbd><span>Form ability (2 charges)</span></div>
+              <div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> / <kbd>Q</kbd><span>Switch form slots / cycle forms</span></div>
+              <div><kbd>E</kbd><span>Hold near a wild animal to soothe it (moving cancels)</span></div>
+              <div><kbd>Z</kbd><kbd>X</kbd><kbd>C</kbd><span>Allies: Aggression / Group / Flee</span></div>
+              <div><kbd>P</kbd> / <kbd>Esc</kbd> <kbd>M</kbd><span>Pause / Mute</span></div>
+            </div>
+          </section>
+          <section class="help-card">
+            <h3>Forms &amp; Combos</h3>
+            <p>Choose <b>3 forms</b> before each night. Chain a <b>different</b> form's ability inside the combo window for a stronger Combo; repeating the same form is strained and weaker.</p>
+            <ul class="help-list">
+              <li><b>Grizzly</b> — Quake Slam: AoE damage and stun.</li>
+              <li><b>Polar</b> — Glacial Roar: freezes enemies; frozen prey takes +50% damage.</li>
+              <li><b>Black Bear</b> — Shadow Dash: invulnerable pass-through strike.</li>
+              <li><b>Panda</b> — Bamboo Grove: walls that heal friends inside. Unlock from a DNA Poacher (Night 2+).</li>
+              <li><b>Sloth Bear</b> — Drowsy Haze: slows movement and attacks. Unlock from a DNA Poacher (Night 3+).</li>
+            </ul>
+          </section>
+          <section class="help-card">
+            <h3>Wildlife &amp; Allies</h3>
+            <p>Hold <kbd>E</kbd> near a wild animal to calm it and cleanse infection. Any animal alive at dawn joins you next night; survivors gain trust and evolve into <b>Guardians</b> at 3★.</p>
+            <ul class="help-list">
+              <li><b>Wolf — Pack Howl:</b> every 3 hits, +28% hit speed for you and all allies for 4.5s.</li>
+              <li><b>Boar — Boar Dash:</b> every 3 hits, charges through enemies, damaging and stunning them.</li>
+              <li><b>Elk — Antler Sweep:</b> every 4 hits, stuns and knocks back nearby enemies.</li>
+            </ul>
+            <p>Abilities trigger on landing hits — command the pack with <kbd>Z</kbd> Aggression, <kbd>X</kbd> Group, <kbd>C</kbd> Flee.</p>
+          </section>
+          <section class="help-card">
+            <h3>The Infected</h3>
+            <p>A melee swarm that <b>rots</b> what it bites and periodically <b>surges</b> faster with an extra pack. They infect wild animals too.</p>
+            <ul class="help-list">
+              <li><b>The Harebinder (Boss):</b> appears Night 4 (and Night 8 if slain). Its shriek turns live rabbits into Infected Hares, and it hurls infected hares at you during the fight.</li>
+              <li><b>Infected Hares</b> are fast, tough and hit hard — clear them quickly.</li>
+            </ul>
+          </section>
+          <section class="help-card">
+            <h3>The Hunters</h3>
+            <p>A coordinated militia: scouts and poachers fire telegraphed bolts you can sidestep, trappers lay snares, and wardens are armoured bruisers.</p>
+            <p>They poach wildlife too — a well-fed hunter returns fatter and tougher the next night. Defeat DNA Poachers and collect their sample to unlock new forms.</p>
+          </section>
+        </div>
+        <div class="help-footer">
+          <button id="btn-help-back" class="btn-hero btn-hero-small">Back</button>
         </div>
       </div>
     </div>
@@ -250,6 +312,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261222j"></script>
+  <script type="module" src="./src/main.js?v=20261222k"></script>
 </body>
 </html>

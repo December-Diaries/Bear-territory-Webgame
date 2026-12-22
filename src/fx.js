@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, rand } from './utils.js?v=20261222j';
+import { clamp, rand } from './utils.js?v=20261222k';
 
 // ---------------------------------------------------------------------------
 // Pooled additive particles (one draw call), shockwave rings, swipe arcs,

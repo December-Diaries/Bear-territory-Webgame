@@ -1,9 +1,9 @@
 import {
   FORMS, FORM_ORDER, DEFAULT_FORMS, MAX_DAYS, ANIMALS, MAX_TRUST,
-  ALLY_EVOLVE_TRUST, FORM_UNLOCKS, TERRITORY_RADIUS,
+  ALLY_EVOLVE_TRUST, TERRITORY_RADIUS,
   RARITIES, ALLY_ABILITIES,
-} from './config.js?v=20261222j';
-import { clamp } from './utils.js?v=20261222j';
+} from './config.js?v=20261222k';
+import { clamp } from './utils.js?v=20261222k';
 
 function $(id) {
   return document.getElementById(id);
@@ -153,7 +153,10 @@ export class UI {
       damageFlash: $('damage-flash'),
       btnMute: $('btn-mute'),
       start: $('overlay-start'),
-      startForms: $('start-forms'),
+      help: $('overlay-help'),
+      btnHowto: $('btn-howto'),
+      btnHelpClose: $('btn-help-close'),
+      btnHelpBack: $('btn-help-back'),
       loadout: $('overlay-loadout'),
       loadoutEyebrow: $('loadout-eyebrow'),
       loadoutTitle: $('loadout-title'),
@@ -213,13 +216,25 @@ export class UI {
     this.loadoutDay = 1;
 
     this._buildFormCards(this.activeForms);
-    this._buildStartForms();
     this._bind();
   }
 
   _bind() {
     const g = this.game;
     $('btn-start').addEventListener('click', () => g.uiClickStart());
+    this.el.btnHowto.addEventListener('click', () => {
+      g.audio.init();
+      g.audio.click();
+      this.showHelp();
+    });
+    this.el.btnHelpClose.addEventListener('click', () => {
+      g.audio.click();
+      this.hideHelp();
+    });
+    this.el.btnHelpBack.addEventListener('click', () => {
+      g.audio.click();
+      this.hideHelp();
+    });
     this.el.btnReward.addEventListener('click', () => g.uiClickReward());
     this.el.btnLoadoutConfirm.addEventListener('click', () => {
       const picked = this.loadoutSlots.filter((id) => this.loadoutUnlocked.has(id));
@@ -227,6 +242,12 @@ export class UI {
       g.uiClickLoadoutConfirm(picked.slice(0, 3));
     });
     window.addEventListener('keydown', (e) => {
+      if (e.code === 'Escape' && this.game.state === 'title' && !this.el.help.classList.contains('hidden')) {
+        e.preventDefault();
+        g.audio.click();
+        this.hideHelp();
+        return;
+      }
       if (this.game.state !== 'loadout' || !this.loadoutPending) return;
       const slotIndex = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
       if (slotIndex >= 0) {
@@ -293,46 +314,28 @@ export class UI {
     this._buildFormCards(forms);
   }
 
-  _buildStartForms() {
-    this.el.startForms.innerHTML = '';
-    for (const id of DEFAULT_FORMS) {
-      const form = FORMS[id];
-      const row = document.createElement('div');
-      row.className = 'fi-row';
-      row.style.setProperty('--fi-color', form.css);
-      row.style.setProperty('--fi-glow', hexToRgba(form.glow, 0.45));
-      row.innerHTML = `
-        <div class="fi-swatch"></div>
-        <div class="fi-text">
-          <b>${form.name}</b> <span class="fi-title">${form.title}</span><br>
-          <span class="fi-ability">${form.abilityName}</span> — ${form.abilityDesc}
-          <span class="dim">${form.passives}</span>
-        </div>
-      `;
-      this.el.startForms.appendChild(row);
-    }
-    const note = document.createElement('div');
-    note.className = 'fi-row fi-unlock';
-    note.innerHTML = `
-      <div class="fi-swatch locked"></div>
-      <div class="fi-text">
-        <b>Panda &amp; Sloth Bear</b> <span class="fi-title">hidden forms</span><br>
-        Defeat Poachers carrying DNA samples during a night to recover and unlock them.
-      </div>
-    `;
-    this.el.startForms.appendChild(note);
-  }
-
   // ------------------------------------------------------------------ overlays
 
   hideAllOverlays() {
-    for (const key of ['start', 'loadout', 'reward', 'pause', 'defeat', 'victory']) {
+    for (const key of ['start', 'help', 'loadout', 'reward', 'pause', 'defeat', 'victory']) {
       this.el[key].classList.add('hidden');
     }
   }
 
   showStart() {
     this.hideAllOverlays();
+    this.el.start.classList.remove('hidden');
+    this.el.hud.classList.add('hidden');
+  }
+
+  showHelp() {
+    this.hideAllOverlays();
+    this.el.help.classList.remove('hidden');
+    this.el.hud.classList.add('hidden');
+  }
+
+  hideHelp() {
+    this.el.help.classList.add('hidden');
     this.el.start.classList.remove('hidden');
     this.el.hud.classList.add('hidden');
   }

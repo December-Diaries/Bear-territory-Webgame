@@ -1,4 +1,4 @@
-import { clamp, weighted, shuffle } from './utils.js?v=20261222j';
+import { clamp, weighted, shuffle } from './utils.js?v=20261222k';
 
 export const MAX_DAYS = 10;
 export const TERRITORY_RADIUS = 31.5;

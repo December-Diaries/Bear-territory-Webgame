@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import {
   FORMS, DNA_DROP_INFO, HUNTER_FAT_MAX, HUNTER_FAT_SCALE_MULT,
-} from './config.js?v=20261222j';
-import { clamp, lerp, damp, easeInOutQuad } from './utils.js?v=20261222j';
+} from './config.js?v=20261222k';
+import { clamp, lerp, damp, easeInOutQuad } from './utils.js?v=20261222k';
 
 // ---------------------------------------------------------------------------
 // Shared helpers

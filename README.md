@@ -229,7 +229,7 @@ white arrow is you, pointing in your facing direction; the outer ring marks your
 ## Project layout
 
 ```
-index.html            page shell, HUD, loadout/reward/pause overlays, import map
+index.html            page shell, HUD, start/help/loadout/reward/pause overlays, import map
 styles.css            UI, overlays, HUD, loadout grid, floating combat text
 vendor/three.module.js  vendored Three.js r170
 src/
@@ -244,7 +244,7 @@ src/
                       WildAnimal, Ally, Rabbit, Bird, NightDirector
   fx.js               pooled particles, rings, beams, slash arcs, dash ghosts,
                       lights, damage numbers, camera shake
-  ui.js               HUD, loadout, form cards/charges, combo hint, Marketman shop, toasts, banners
+  ui.js               HUD, loadout, form cards/charges, combo hint, Marketman shop, How to Play guide, toasts, banners
   audio.js            procedural Web Audio sound effects and ambient wind
   input.js            keyboard + pointer-locked mouse-look in play (cursor freed on overlays)
   config.js           forms, combo table, factions, enemy stats, rewards, scaling
@@ -286,6 +286,13 @@ edge with shared cooldown, telegraphed aim lifecycles, scout bolt firing, trappe
 projectiles rooting the player with movement blocked until expiry; zombie bite Rot damage
 and HUD/overlay, zombie surge spawns with speed timer and HUD tag; and a full 10-night soak
 through to victory with no console errors.
+
+Title menu pass verified: the title screen is now just the BEARHOLD title, subtitle,
+short lore and two buttons — a classy sapphire-blue white-text **Enter the Forest** button
+and a separate **How to Play** button. How to Play opens a scrollable field guide covering
+goal, controls, forms/combos, wildlife/allies, infected/boss and hunters; it closes via
+Close, Back or Esc, and Enter the Forest still flows title → loadout → night. Verified at
+1440×900 with no console errors.
 
 Latest polish pass verified: the HUD stat and all boon text now say **Health** (no legacy
 stat wording remains); every survived night restores a standard flat **+30 health** at dawn
