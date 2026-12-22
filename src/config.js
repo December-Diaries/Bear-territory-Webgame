@@ -1,4 +1,4 @@
-import { clamp, weighted, shuffle } from './utils.js?v=20261222e';
+import { clamp, weighted, shuffle } from './utils.js?v=20261222f';
 
 export const MAX_DAYS = 10;
 export const TERRITORY_RADIUS = 31.5;
@@ -68,7 +68,7 @@ export const FORMS = {
     passives: 'Sturdy hide: takes 25% less damage.',
     abilityName: 'Quake Slam',
     abilityDesc: 'Slam the earth, damaging and stunning every enemy nearby.',
-    abilityCooldown: 8,
+    abilityCooldown: 5.5,
     morphDuration: 0.55,
     aura: 'ember',
     claws: 1.55,
@@ -102,7 +102,7 @@ export const FORMS = {
     passives: 'Chill aura: slows nearby enemies.',
     abilityName: 'Glacial Roar',
     abilityDesc: 'Freeze nearby enemies solid. Frozen prey takes extra damage.',
-    abilityCooldown: 9,
+    abilityCooldown: 6,
     morphDuration: 0.55,
     aura: 'frost',
     auraRadius: 5,
@@ -138,7 +138,7 @@ export const FORMS = {
     passives: 'Fastest paws and quickest swipes.',
     abilityName: 'Shadow Dash',
     abilityDesc: 'Dash through enemies, striking them while passing unharmed.',
-    abilityCooldown: 4.5,
+    abilityCooldown: 3,
     morphDuration: 0.42,
     aura: 'shadow',
     claws: 0.85,
@@ -172,7 +172,7 @@ export const FORMS = {
     passives: 'Balanced guard: takes 18% less damage and swipes shove harder.',
     abilityName: 'Bamboo Grove',
     abilityDesc: 'Raise a ring of bamboo that heals friends inside and blocks enemies.',
-    abilityCooldown: 12,
+    abilityCooldown: 8,
     morphDuration: 0.58,
     aura: 'bamboo',
     claws: 0.95,
@@ -206,7 +206,7 @@ export const FORMS = {
     passives: 'Heavy paws: swipes briefly stun enemies.',
     abilityName: 'Drowsy Haze',
     abilityDesc: 'A heavy haze makes nearby enemies drowsy, slowing movement and attacks.',
-    abilityCooldown: 10.5,
+    abilityCooldown: 7,
     morphDuration: 0.58,
     aura: 'drowsy',
     claws: 2.1,
@@ -396,7 +396,7 @@ export const HARPOON_PULL_DURATION = 0.55;
 export const HARPOON_CARRIER_CHANCE = 0.38;
 
 // Survival timer: the night ends at dawn, not when the last enemy falls.
-export const NIGHT_DURATION = (day) => 68 + Math.min(day - 1, 9) * 4; // night 1: 68s, night 10: 104s
+export const NIGHT_DURATION = (day) => 40 + Math.min(day - 1, 9) * 3; // night 1: 40s, night 10: 67s
 export const DUSK_DURATION = 1.6;
 export const MAX_FACTION_ROSTER = 9;
 

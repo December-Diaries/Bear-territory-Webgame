@@ -178,7 +178,7 @@ white arrow is you, pointing in your facing direction; the outer ring marks your
    replaces that slot's occupant. Three slots are always filled. In battle, keys `1/2/3`
    switch straight to those slots, matching the numbers shown on the HUD form cards.
 2. Dusk settles for 1.6s, then night falls and the survival timer starts:
-   **68s on Night 1, up to 104s on Night 10**.
+   **40s on Night 1, up to 67s on Night 10**.
 3. The Night Director keeps pressure on from both factions (with active caps and spawn
    pacing that ramp up). Faction members alive at dawn retreat, get +1 XP and join next
    night's returning roster.

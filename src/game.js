@@ -4,18 +4,18 @@ import {
   dailyWildAnimals, FORMS, DEFAULT_FORMS, DNA_DROP_INFO, FACTIONS,
   HARPOON_FIRST_DAY, HARPOON_SECOND_DAY, DUSK_DURATION, MAX_FACTION_ROSTER,
   ALLY_EVOLVE_TRUST, MAX_XP, HUNTER_FAT_MAX, zombieTypePool,
-} from './config.js?v=20261222e';
-import { clamp, damp, dampAngle, easeOutCubic, rand, randInt, dist2D, TAU, weighted } from './utils.js?v=20261222e';
-import { World } from './world.js?v=20261222e';
-import { FX } from './fx.js?v=20261222e';
-import { AudioEngine } from './audio.js?v=20261222e';
-import { Input } from './input.js?v=20261222e';
-import { Player } from './bear.js?v=20261222e';
+} from './config.js?v=20261222f';
+import { clamp, damp, dampAngle, easeOutCubic, rand, randInt, dist2D, TAU, weighted } from './utils.js?v=20261222f';
+import { World } from './world.js?v=20261222f';
+import { FX } from './fx.js?v=20261222f';
+import { AudioEngine } from './audio.js?v=20261222f';
+import { Input } from './input.js?v=20261222f';
+import { Player } from './bear.js?v=20261222f';
 import {
   Zombie, Hunter, WildAnimal, Ally, Rabbit, Bird, NightDirector,
   Projectile, BambooWall, DnaPickup,
-} from './entities.js?v=20261222e';
-import { UI } from './ui.js?v=20261222e';
+} from './entities.js?v=20261222f';
+import { UI } from './ui.js?v=20261222f';
 
 const DAY_TITLES = [
   'The First Night',
