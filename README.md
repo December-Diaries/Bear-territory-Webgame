@@ -330,10 +330,16 @@ chest (0.63×0.46×0.76), with the tail moved back to match, while other forms k
 original proportions; and Panda's **Bamboo Grove** ability cooldown increased from 8s to
 **12s**. Full 10-night soak still reaches victory with no console errors.
 
+Grizzly proportions pass verified: the single torso geometry now includes a raised shoulder
+hump (bump on the upper back) and the Grizzly head is scaled 1.22× and repositioned
+(0, 1.70, 1.04) so it balances the body; other forms restore the 1× head. Title, side and
+rear-view screenshots checked with no console errors.
+
 Grizzly/clean-shard pass verified: the Grizzly rig now uses **one single torso mesh**
-(247-vertex tapered body, broad back → narrower chest) and hides all the old stacked rump,
-chest, belly patch, hump, neck and shaggy ruff pieces, keeping head, legs and small tail like
-a clean bear silhouette; other forms keep their original multi-part bodies. Polar's frost
+(247-vertex tapered body with an integrated shoulder hump, broad back → narrower chest) and
+hides all the old stacked rump, chest, belly patch, separate hump, neck and shaggy ruff
+pieces, keeping an enlarged head, legs and small tail like a clean bear silhouette; other
+forms keep their original multi-part bodies. Polar's frost
 shards are now large forward **ConeGeometry** projectiles (scaled 1.35) with `coneRadius:
 1.85`, segment-swept hit detection and bigger trails — test enemies 0.5m and 1.6m off the
 center line were both hit and frozen, while an enemy far outside the cone took no shard

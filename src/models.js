@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import {
   FORMS, DNA_DROP_INFO, HUNTER_FAT_MAX, HUNTER_FAT_SCALE_MULT,
-} from './config.js?v=20261222o';
-import { clamp, lerp, damp, easeInOutQuad } from './utils.js?v=20261222o';
+} from './config.js?v=20261222p';
+import { clamp, lerp, damp, easeInOutQuad } from './utils.js?v=20261222p';
 
 // ---------------------------------------------------------------------------
 // Shared helpers
@@ -21,11 +21,18 @@ function createGrizzlyTorsoGeometry() {
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
-    const y = pos.getY(i);
+    let y = pos.getY(i);
     const z = pos.getZ(i);
     const towardBack = clamp((1 - z) * 0.5, 0, 1);
     const bulk = 0.84 + towardBack * 0.32; // narrow chest → broad rump/back
-    pos.setXYZ(i, x * bulk, y * bulk, z);
+    // Shoulder hump: lift and slightly broaden the upper back behind the
+    // head so the single torso has the grizzly's signature silhouette.
+    const hz = (z - 0.22) / 0.42;
+    const top = Math.max(0, y);
+    const hump = Math.exp(-hz * hz) * top * top;
+    y += hump * 0.85;
+    const humpX = 1 + hump * 0.14;
+    pos.setXYZ(i, x * bulk * humpX, y * bulk, z);
   }
   pos.needsUpdate = true;
   geo.computeVertexNormals();
@@ -427,7 +434,12 @@ export class BearModel {
       p.torso.scale.set(0.8, 0.56, 1.13);
       p.torso.position.set(0, 1.16, -0.02);
       p.tail.position.set(0, 1.27, -1.15);
+      // A larger head balances the big single-piece body.
+      p.head.scale.setScalar(1.22);
+      p.head.position.set(0, 1.7, 1.04);
     } else {
+      p.head.scale.setScalar(1);
+      p.head.position.set(0, 1.66, 1.02);
       p.rump.scale.set(0.62, 0.5, 0.8);
       p.rump.position.set(0, 1.12, -0.46);
       p.chest.scale.set(0.76, 0.55, 0.84);
