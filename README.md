@@ -330,27 +330,17 @@ chest (0.63×0.46×0.76), with the tail moved back to match, while other forms k
 original proportions; and Panda's **Bamboo Grove** ability cooldown increased from 8s to
 **12s**. Full 10-night soak still reaches victory with no console errors.
 
-Grizzly hump texture pass verified: the single torso mesh now carries per-vertex colours
-forming a mottled darker-brown fur patch across the shoulder hump (smoothly fading into the
-normal coat), with its own vertex-coloured material synced through form morphs and hurt
-flashes. Side/title screenshots confirm the darker textured hump. No console errors.
+Grizzly revert verified: the single-piece torso / hump / resized-head experiments were
+reverted and the Grizzly is back on the early multi-part rig (rump, chest, belly patch,
+shoulder hump, neck, shaggy ruff, original upright head, ears, legs and tail), retaining
+the earlier fuller back/rump bulk. Other forms are unchanged. Title/side/rear screenshots
+and part visibility checks confirm the multi-part Grizzly is restored with no console
+errors.
 
-Grizzly proportions pass verified: the single torso geometry now includes a prominent
-shoulder hump blended into the back; the body is longer/massive (0.84×0.56×1.22), the head
-is longer and held lower/forward (scale 1.12×1.04×1.28, pos 0, 1.55, 1.15) with smaller
-rounded ears, thicker legs (1.22×) and wider leg stance to match a real grizzly silhouette.
-Other forms restore the original head, ears and leg placement. Title, side and rear-view
-screenshots checked with no console errors.
-
-Grizzly/clean-shard pass verified: the Grizzly rig now uses **one single torso mesh**
-(247-vertex tapered body with an integrated shoulder hump, broad back → narrower chest) and
-hides all the old stacked rump, chest, belly patch, separate hump, neck and shaggy ruff
-pieces, keeping an enlarged head, legs and small tail like a clean bear silhouette; other
-forms keep their original multi-part bodies. Polar's frost
-shards are now large forward **ConeGeometry** projectiles (scaled 1.35) with `coneRadius:
-1.85`, segment-swept hit detection and bigger trails — test enemies 0.5m and 1.6m off the
-center line were both hit and frozen, while an enemy far outside the cone took no shard
-damage. No console errors.
+Polar clean-shard pass verified: Polar's frost shards are large forward **ConeGeometry**
+projectiles (scaled 1.35) with `coneRadius: 1.85`, segment-swept hit detection and bigger
+trails — test enemies 0.5m and 1.6m off the center line were both hit and frozen, while an
+enemy far outside the cone took no shard damage. No console errors.
 
 Title menu pass verified: the title screen is now just the BEARHOLD title, subtitle,
 short lore and two buttons — a classy sapphire-blue white-text **Enter the Forest** button

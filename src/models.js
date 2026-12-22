@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import {
   FORMS, DNA_DROP_INFO, HUNTER_FAT_MAX, HUNTER_FAT_SCALE_MULT,
-} from './config.js?v=20261222r';
-import { clamp, lerp, damp, easeInOutQuad } from './utils.js?v=20261222r';
+} from './config.js?v=20261222s';
+import { clamp, lerp, damp, easeInOutQuad } from './utils.js?v=20261222s';
 
 // ---------------------------------------------------------------------------
 // Shared helpers
@@ -13,49 +13,6 @@ const UNIT_SPHERE_HI = new THREE.SphereGeometry(1, 14, 10);
 // Shared across every creature — never dispose these when an entity dies.
 UNIT_SPHERE.userData.shared = true;
 UNIT_SPHERE_HI.userData.shared = true;
-
-// One-piece grizzly torso: a single rounded body with a fuller back half
-// tapering to the chest (instead of stacked sphere pieces).
-function createGrizzlyTorsoGeometry() {
-  const geo = new THREE.SphereGeometry(1, 18, 12);
-  const pos = geo.attributes.position;
-  const colors = new Float32Array(pos.count * 3);
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const rawY = pos.getY(i);
-    let y = rawY;
-    const z = pos.getZ(i);
-    const towardBack = clamp((1 - z) * 0.5, 0, 1);
-    const bulk = 0.84 + towardBack * 0.32; // narrow chest → broad rump/back
-    // Shoulder hump: lift and slightly broaden the upper back behind the
-    // head so the single torso has the grizzly's signature silhouette.
-    const hz = (z - 0.2) / 0.5;
-    const top = Math.max(0, y);
-    const hump = Math.exp(-hz * hz) * top * top;
-    y += hump * 0.82;
-    const humpX = 1 + hump * 0.13;
-    pos.setXYZ(i, x * bulk * humpX, y * bulk, z);
-
-    // Darker, mottled brown fur texture painted across the upper shoulder
-    // hump via vertex colours (blends back to normal coat around the edges).
-    const hz2 = (z - 0.14) / 0.48;
-    const heightMask = clamp((rawY + 0.05) / 1.05, 0, 1);
-    const humpMask = clamp(Math.exp(-hz2 * hz2) * heightMask * 1.2, 0, 1);
-    const grain = 0.5 + 0.5 * Math.sin(x * 9.5 + rawY * 7.5 + z * 6.5);
-    const strokes = 0.5 + 0.5 * Math.sin(x * 17.0 - z * 14.0 + Math.cos(rawY * 11.0) * 2.0);
-    const texture = 0.65 * strokes + 0.35 * grain;
-    const tone = (0.32 + 0.30 * texture) * (0.9 + 0.1 * Math.cos(z * 3.0));
-    const hm = Math.pow(humpMask, 1.05);
-    colors[i * 3] = 1 - hm * (1 - tone);
-    colors[i * 3 + 1] = 1 - hm * (1 - tone * 0.95);
-    colors[i * 3 + 2] = 1 - hm * (1 - tone * 0.86);
-  }
-  pos.needsUpdate = true;
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  geo.computeVertexNormals();
-  geo.computeBoundingSphere();
-  return geo;
-}
 
 function stdMat(color, opts = {}) {
   return new THREE.MeshStandardMaterial({
@@ -111,7 +68,6 @@ export class BearModel {
     const c = FORMS.grizzly.colors;
     this.mats = {
       body: stdMat(c.body),
-      torso: stdMat(c.body, { vertexColors: true }),
       bodyDark: stdMat(c.bodyDark),
       belly: stdMat(c.belly),
       muzzle: stdMat(c.muzzle),
@@ -141,14 +97,6 @@ export class BearModel {
     chest.scale.set(0.76, 0.55, 0.84);
     chest.position.set(0, 1.2, 0.28);
     bodyGroup.add(chest);
-
-    // Grizzly uses this single torso piece instead of the stacked rump/chest/
-    // belly/hump/neck parts; scaled and shown per form below.
-    const torso = new THREE.Mesh(createGrizzlyTorsoGeometry(), m.torso);
-    torso.scale.set(0.8, 0.56, 1.13);
-    torso.position.set(0, 1.16, -0.02);
-    torso.visible = false;
-    bodyGroup.add(torso);
 
     // pale chest / belly fur
     const belly = new THREE.Mesh(UNIT_SPHERE, m.belly);
@@ -285,7 +233,6 @@ export class BearModel {
 
     // ears
     const earMeshes = [];
-    const earInnerMeshes = [];
     for (const s of [-1, 1]) {
       const ear = new THREE.Mesh(UNIT_SPHERE, m.body);
       ear.scale.set(0.175, 0.185, 0.105);
@@ -296,7 +243,6 @@ export class BearModel {
       inner.scale.set(0.085, 0.1, 0.045);
       inner.position.set(s * 0.32, 0.325, 0.035);
       head.add(inner);
-      earInnerMeshes.push(inner);
     }
 
     // panda eye patches
@@ -379,9 +325,9 @@ export class BearModel {
     addShadow(this.group);
 
     this.parts = {
-      bodyGroup, torso, rump, chest, belly, hump, neck, tail, head, jaw, legs,
+      bodyGroup, rump, chest, belly, hump, neck, tail, head, jaw, legs,
       ruff, backTufts, blackCrescent, pandaBand, slothChest, pandaPatches,
-      claws, upperMeshes, earMeshes, earInnerMeshes,
+      claws, upperMeshes, earMeshes,
     };
     this.form = FORMS.grizzly;
     this.featureFormId = 'grizzly';
@@ -408,7 +354,6 @@ export class BearModel {
 
   _applyColors(c) {
     this.mats.body.color.copy(c.body);
-    this.mats.torso.color.copy(c.body);
     this.mats.bodyDark.color.copy(c.bodyDark);
     this.mats.belly.color.copy(c.belly);
     this.mats.muzzle.color.copy(c.muzzle);
@@ -439,56 +384,22 @@ export class BearModel {
     p.pandaPatches.visible = panda;
     p.blackCrescent.visible = formId === 'black';
     p.slothChest.visible = sloth;
+    p.ruff.visible = grizzly || sloth;
 
-    // Grizzly is deliberately simple — a single one-piece torso (broad back,
-    // narrower front) like a clean bear silhouette, with the bulky hump,
-    // rump/chest stack, belly patch, neck and shaggy ruff removed.
-    p.torso.visible = grizzly;
-    p.rump.visible = !grizzly;
-    p.chest.visible = !grizzly;
-    p.belly.visible = !grizzly;
-    p.hump.visible = !grizzly;
-    p.neck.visible = !grizzly;
-    p.ruff.visible = sloth;
-
+    // The grizzly carries a much heavier hindquarter/back mass than the
+    // chest, giving the classic sloping bear silhouette; the other coats
+    // keep the balanced torso proportions.
     if (grizzly) {
-      // Long, massive body with the hump rolling into a thick neck; the head
-      // is held lower and further forward, with a longer muzzle and smaller
-      // rounded ears like a real grizzly.
-      p.torso.scale.set(0.84, 0.56, 1.22);
-      p.torso.position.set(0, 1.12, -0.06);
-      p.tail.position.set(0, 1.24, -1.27);
-      p.head.scale.set(1.12, 1.04, 1.28);
-      p.head.position.set(0, 1.55, 1.15);
-      for (const ear of p.earMeshes) {
-        ear.scale.set(0.145, 0.16, 0.09);
-      }
-      for (const inner of p.earInnerMeshes) {
-        inner.scale.set(0.07, 0.088, 0.04);
-      }
-      for (const leg of p.legs) {
-        const side = leg.group.position.x < 0 ? -1 : 1;
-        leg.group.position.set(side * (leg.front ? 0.44 : 0.46), 0.98, leg.front ? 0.66 : -0.72);
-      }
+      p.rump.scale.set(0.88, 0.68, 0.95);
+      p.rump.position.set(0, 1.16, -0.42);
+      p.chest.scale.set(0.63, 0.46, 0.76);
+      p.chest.position.set(0, 1.12, 0.36);
+      p.tail.position.set(0, 1.22, -1.43);
     } else {
-      p.head.scale.set(1, 1, 1);
-      p.head.position.set(0, 1.66, 1.02);
-      for (const ear of p.earMeshes) {
-        ear.scale.set(0.175, 0.185, 0.105);
-      }
-      for (const inner of p.earInnerMeshes) {
-        inner.scale.set(0.085, 0.1, 0.045);
-      }
-      for (const leg of p.legs) {
-        const side = leg.group.position.x < 0 ? -1 : 1;
-        leg.group.position.set(side * 0.44, 0.98, leg.front ? 0.62 : -0.62);
-      }
       p.rump.scale.set(0.62, 0.5, 0.8);
       p.rump.position.set(0, 1.12, -0.46);
       p.chest.scale.set(0.76, 0.55, 0.84);
       p.chest.position.set(0, 1.2, 0.28);
-      p.belly.scale.set(0.45, 0.34, 0.72);
-      p.belly.position.set(0, 1.02, 0.42);
       p.tail.position.set(0, 1.21, -1.23);
     }
     // The ridge tufts poked through the back as dark slivers from behind;
@@ -498,6 +409,9 @@ export class BearModel {
     if (sloth) {
       p.ruff.scale.set(1.12, 1.2, 1.08);
       p.ruff.position.set(0, 1.46, 0.36);
+    } else if (grizzly) {
+      p.ruff.scale.set(0.98, 0.92, 0.98);
+      p.ruff.position.set(0, 1.46, 0.4);
     } else {
       p.ruff.scale.set(0.84, 0.72, 0.86);
     }
@@ -575,7 +489,6 @@ export class BearModel {
       this.morphT = Math.min(1, this.morphT + dt / this.morphDur);
       const e = easeInOutQuad(this.morphT);
       this.mats.body.color.lerpColors(this.fromColors.body, this.toColors.body, e);
-      this.mats.torso.color.copy(this.mats.body.color);
       this.mats.bodyDark.color.lerpColors(this.fromColors.bodyDark, this.toColors.bodyDark, e);
       this.mats.belly.color.lerpColors(this.fromColors.belly, this.toColors.belly, e);
       this.mats.muzzle.color.lerpColors(this.fromColors.muzzle, this.toColors.muzzle, e);
@@ -607,7 +520,7 @@ export class BearModel {
       this.tmpColor.copy(this.glowColor);
       emissiveIntensity = this.morphGlow * 0.85;
     }
-    for (const key of ['body', 'torso', 'bodyDark', 'belly', 'muzzle', 'earInner']) {
+    for (const key of ['body', 'bodyDark', 'belly', 'muzzle', 'earInner']) {
       const mat = this.mats[key];
       if (emissiveIntensity > 0.01) {
         mat.emissive.copy(this.tmpColor);
