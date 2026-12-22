@@ -4,20 +4,20 @@ import {
   dailyWildAnimals, FORMS, DEFAULT_FORMS, DNA_DROP_INFO, FACTIONS,
   HARPOON_FIRST_DAY, HARPOON_SECOND_DAY, DUSK_DURATION, MAX_FACTION_ROSTER,
   ALLY_EVOLVE_TRUST, MAX_XP, HUNTER_FAT_MAX, zombieTypePool, rollMarketOffers, DAWN_RECOVERY,
-} from './config.js?v=20261222u';
+} from './config.js?v=20261222v';
 import {
   clamp, damp, dampAngle, easeOutCubic, lerp, smoothstep, rand, randInt, dist2D, TAU, weighted,
-} from './utils.js?v=20261222u';
-import { World } from './world.js?v=20261222u';
-import { FX } from './fx.js?v=20261222u';
-import { AudioEngine } from './audio.js?v=20261222u';
-import { Input } from './input.js?v=20261222u';
-import { Player } from './bear.js?v=20261222u';
+} from './utils.js?v=20261222v';
+import { World } from './world.js?v=20261222v';
+import { FX } from './fx.js?v=20261222v';
+import { AudioEngine } from './audio.js?v=20261222v';
+import { Input } from './input.js?v=20261222v';
+import { Player } from './bear.js?v=20261222v';
 import {
   Zombie, Hunter, WildAnimal, Ally, Rabbit, Bird, NightDirector,
   Projectile, BambooWall, DnaPickup,
-} from './entities.js?v=20261222u';
-import { UI } from './ui.js?v=20261222u';
+} from './entities.js?v=20261222v';
+import { UI } from './ui.js?v=20261222v';
 
 const DAY_TITLES = [
   'The First Night',
@@ -1608,7 +1608,7 @@ export class Game {
       return;
     }
 
-    // Dawn: the Marketman arrives and offers three permanent boons.
+    // Dawn: the Merchant arrives and offers three permanent boons.
     this.marketOffers = rollMarketOffers(this.day, 3);
     this.pendingReward = null;
     this.state = 'reward';

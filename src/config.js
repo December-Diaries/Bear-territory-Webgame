@@ -1,4 +1,4 @@
-import { clamp, weighted, shuffle } from './utils.js?v=20261222u';
+import { clamp, weighted, shuffle } from './utils.js?v=20261222v';
 
 export const MAX_DAYS = 10;
 export const TERRITORY_RADIUS = 31.5;
@@ -449,7 +449,7 @@ export const ALLY_GUARDIAN_STAT_MULT = 1.32;
 export const TRUST_COLORS = ['#f0b565', '#f6d47a', '#ffe7a3', '#fff1c9', '#fff9e6'];
 
 // ---------------------------------------------------------------------------
-// Dawn Marketman — choose one permanent boon each dawn, with rarities.
+// Dawn Merchant — choose one permanent boon each dawn, with rarities.
 // ---------------------------------------------------------------------------
 
 export const RARITIES = {
@@ -654,7 +654,7 @@ export const REWARDS = [
 ];
 
 /**
- * Roll three distinct items for the dawn Marketman, weighted by rarity
+ * Roll three distinct items for the dawn Merchant, weighted by rarity
  * (better odds as the nights go on).
  */
 export function rollMarketOffers(day = 1, count = 3) {

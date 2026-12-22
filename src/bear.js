@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import { BearModel } from './models.js?v=20261222u';
+import { BearModel } from './models.js?v=20261222v';
 import {
   FORMS, FORM_ORDER, DEFAULT_FORMS, TERRITORY_RADIUS,
   ABILITY_MAX_CHARGES, COMBO_WINDOW, SAME_FORM_STRAIN_WINDOW, COMBO_STRAIN_MULT,
   COMBOS, comboKey,
-} from './config.js?v=20261222u';
+} from './config.js?v=20261222v';
 import {
   TAU, clamp, lerp, damp, dampAngle, angleDiff, dist2D, rand, easeOutCubic,
-} from './utils.js?v=20261222u';
+} from './utils.js?v=20261222v';
 
 export class Player {
   constructor(game) {
@@ -54,7 +54,7 @@ export class Player {
     this.abilityCdMult = 1;
     this.resistBonus = 0;
     this.regen = 0;
-    // Marketman boon: periodic heal (e.g. Sunglasses: +10 HP every 10s).
+    // Merchant boon: periodic heal (e.g. Sunglasses: +10 HP every 10s).
     this.healEvery = 0;
     this.healEveryAmount = 0;
     this.healEveryTimer = 0;
@@ -251,7 +251,7 @@ export class Player {
       { x: pos.x, y: 1.0, z: pos.z },
       { count: 14, color: 0xcfe8a8, color2: 0xffffff, speed: 2.8, life: 0.45, size: 0.24, gravity: -1.0, up: 0.8, radius: 0.4 },
     );
-    g.fx.damageText({ x: pos.x, y: 2.45, z: pos.z }, 'TRAPPED!', 'crit', true);
+    g.fx.damageText({ x: pos.x, y: 2.45, z: pos.z }, 'TRAPPED!', 'crit trap', true);
     g.fx.shake(0.16);
     if (g.time - (this._snareToastAt ?? -99) > 1.0) {
       this._snareToastAt = g.time;

@@ -233,7 +233,7 @@ white arrow is you, pointing in your facing direction; the outer ring marks your
      - The allies panel lists each animal's ability tag (`Pack Howl`, `Boar Dash`,
        `Antler Sweep`) with a tooltip.
 6. When the timer reaches zero, dawn breaks: you restore a standard **+30 health** (capped at your maximum), surviving enemies
-   fall back, and **the Marketman arrives** with three distinct permanent boons to choose
+   fall back, and **the Merchant arrives** with three distinct permanent boons to choose
    from. Every boon has a rarity — **Common, Rare, Epic or Legendary** — with better odds
    as the nights go on. Alongside old favourites like Wild Honey and Iron Pelt he sells
    **Crisp Apple** (+10 max health, heal 25), **Warm Bread** (+14 max health, +5%
@@ -265,7 +265,7 @@ src/
                       WildAnimal, Ally, Rabbit, Bird, NightDirector
   fx.js               pooled particles, rings, beams, slash arcs, dash ghosts,
                       lights, damage numbers, camera shake
-  ui.js               HUD, loadout, form cards/charges, combo hint, Marketman shop, How to Play guide, toasts, banners
+  ui.js               HUD, loadout, form cards/charges, combo hint, Merchant shop, How to Play guide, toasts, banners
   audio.js            procedural Web Audio sound effects and ambient wind
   input.js            keyboard + pointer-locked mouse-look in play (cursor freed on overlays)
   config.js           forms, combo table, factions, enemy stats, rewards, scaling
@@ -313,7 +313,7 @@ enemies frozen, shared charges untouched, switch cooldown, 3 frost shards); pres
 ability key in Polar does nothing but shows the hint; 4 swipes launched only 3 friendly
 piercing shards which froze both enemies in line; switching back before cooldown was blocked
 with a toast, then allowed after 6s; switching back to polar re-armed 3 shards; polar→grizzly
-auto-combo fired and incremented the combo counter. Marketman selection can be changed
+auto-combo fired and incremented the combo counter. Merchant selection can be changed
 repeatedly (stats unchanged, `rewardsTaken` empty until Continue, all cards stay enabled)
 and applies exactly once on Continue. Unlocking Panda cleared old toasts, showed the priority
 banner on top (`z-index 60` > toasts `40`), skipped regular banners, and shifted toasts below
@@ -321,7 +321,7 @@ the banner. A trapper snare showed the `Trapped! Immobilized` alert + danger toa
 `TRAPPED!` + HUD countdown, all clearing when the root expired. No console errors.
 
 Loadout-skip pass verified: with only the three starting forms, **Enter the Forest** goes
-straight into active gameplay (no loadout screen), and after choosing a Marketman boon
+straight into active gameplay (no loadout screen), and after choosing a Merchant boon
 **Continue** starts the next night directly. After unlocking Panda/Sloth (`unlockedForms`
 > 3) the loadout appears before the next night; tests also verified forced 4-form unlock
 shows the loadout normally. No console errors.
@@ -342,6 +342,12 @@ Polar clean-shard pass verified: Polar's frost shards are large forward **ConeGe
 projectiles (scaled 1.35) with `coneRadius: 1.85`, segment-swept hit detection and bigger
 trails — test enemies 0.5m and 1.6m off the center line were both hit and frozen, while an
 enemy far outside the cone took no shard damage. No console errors.
+
+Trapped/Merchant polish verified: the `TRAPPED! Immobilized by a snare` alert is much
+larger (18px body, 28px TRAPPED! heading, 20px countdown, 2px danger border, larger
+padding), and the floating world text `TRAPPED!` is now 36px. The dawn shop keeper is
+renamed to **Merchant** throughout the UI, help guide and docs — heading now reads
+`The Merchant Arrives` with no old shopkeeper name wording left in the page. No console errors.
 
 Form-card sizing pass verified: HUD form cards now have fixed heights per class — the
 auto-cast forms (Polar, Panda) are both **175px** tall, and the regular forms (Grizzly,
@@ -367,7 +373,7 @@ Close, Back or Esc, and Enter the Forest still flows title → loadout → night
 
 Latest polish pass verified: the HUD stat and all boon text now say **Health** (no legacy
 stat wording remains); every survived night restores a standard flat **+30 health** at dawn
-(checked 40 → 70 and capped at max, shown in the Marketman header as `Dawn rest: +30
+(checked 40 → 70 and capped at max, shown in the Merchant header as `Dawn rest: +30
 health`); and the Harebinder cutscene is trimmed to **4.6s** (shriek at 2.0s, title card
 fading at 1.55s, rabbits staged by ~1.7s, hares popping/lunging after the shriek, play
 resuming at 4.6s) with no console errors.
@@ -378,7 +384,7 @@ is cleared; the Harebinder auto-throws an infected hare on a 5.6–7.6s timer an
 throws arc, spin and land at y=0/scale 1 near the bear; Wolf/Boar/Elk abilities trigger from
 real combat hits (Pack Howl raised hit speed so Grizzly cooldown dropped 0.80 → 0.625 and
 the HUD showed the timer; Boar Dash and Elk Sweep landed AoE stun/damage); the dawn
-Marketman showed three unique rarity-tagged cards, blocked Continue until a pick, applied
+Merchant showed three unique rarity-tagged cards, blocked Continue until a pick, applied
 the chosen boon permanently, and advanced to the next night's loadout; Apple, Bread,
 Lollipop and Epic Sunglasses exist with the right rarities (Sunglasses healed 50 → 60 HP
 after 10s and showed `Boon heal +10/10s`); and Return to Menu works from both defeat and

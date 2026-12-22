@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Bearhold — Keeper of the Wilds</title>
-  <link rel="stylesheet" href="./styles.css?v=20261222u" />
+  <link rel="stylesheet" href="./styles.css?v=20261222v" />
   <script type="importmap">
     { "imports": { "three": "./vendor/three.module.js" } }
   </script>
@@ -89,7 +89,7 @@
       <div id="toasts"></div>
 
       <div id="snare-alert" class="snare-alert hidden" role="status">
-        <b>Trapped!</b> Immobilized by a snare — <span id="snare-alert-time">1.7s</span>
+        <b>TRAPPED!</b> Immobilized by a snare — <span id="snare-alert-time">1.7s</span>
       </div>
 
       <div id="channel-prompt" class="hidden">
@@ -164,7 +164,7 @@
           <section class="help-card">
             <h3>The Goal</h3>
             <p>Hold the territory for <b>ten nights</b>. Survive each night's timer until dawn — enemies fall back and return stronger tomorrow.</p>
-            <p>At every dawn you recover a standard <b>+30 health</b> (capped at your maximum), then the <b>Marketman</b> offers three permanent boons with <b>Common, Rare, Epic or Legendary</b> rarity. Pick one and change it until you press Continue — for example <b>Cool Sunglasses</b> (Epic) heal 10 health every 10 seconds.</p>
+            <p>At every dawn you recover a standard <b>+30 health</b> (capped at your maximum), then the <b>Merchant</b> offers three permanent boons with <b>Common, Rare, Epic or Legendary</b> rarity. Pick one and change it until you press Continue — for example <b>Cool Sunglasses</b> (Epic) heal 10 health every 10 seconds.</p>
           </section>
           <section class="help-card help-controls">
             <h3>Controls</h3>
@@ -238,14 +238,14 @@
       </div>
     </div>
 
-    <!-- ===================== DAWN MARKETMAN ===================== -->
+    <!-- ===================== DAWN MERCHANT ===================== -->
     <div id="overlay-reward" class="overlay overlay-dim hidden">
       <div class="market-wrap glass-strong">
         <div class="market-head">
           <div class="market-avatar" id="market-avatar" aria-hidden="true"></div>
           <div class="market-headtext">
             <div class="eyebrow" id="reward-eyebrow">Dawn breaks — Night 1 survived</div>
-            <h2 id="market-title">The Marketman Arrives</h2>
+            <h2 id="market-title">The Merchant Arrives</h2>
             <p class="market-sub" id="market-sub">"Dawn's wares, fresh for the road. Pick one — it stays with you."</p>
           </div>
         </div>
@@ -316,6 +316,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261222u"></script>
+  <script type="module" src="./src/main.js?v=20261222v"></script>
 </body>
 </html>

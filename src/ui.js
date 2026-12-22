@@ -2,8 +2,8 @@ import {
   FORMS, FORM_ORDER, DEFAULT_FORMS, MAX_DAYS, ANIMALS, MAX_TRUST,
   ALLY_EVOLVE_TRUST, TERRITORY_RADIUS,
   RARITIES, ALLY_ABILITIES,
-} from './config.js?v=20261222u';
-import { clamp } from './utils.js?v=20261222u';
+} from './config.js?v=20261222v';
+import { clamp } from './utils.js?v=20261222v';
 
 function $(id) {
   return document.getElementById(id);
