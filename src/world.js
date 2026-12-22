@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { rand, randInt, choice, clamp, smoothstep } from './utils.js';
-import { TERRITORY_RADIUS } from './config.js';
+import { rand, randInt, choice, clamp, smoothstep } from './utils.js?v=20261222c';
+import { TERRITORY_RADIUS } from './config.js?v=20261222c';
 
 // ---------------------------------------------------------------------------
 // Sky / light palettes

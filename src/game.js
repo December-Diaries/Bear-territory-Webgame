@@ -4,18 +4,18 @@ import {
   dailyWildAnimals, FORMS, DEFAULT_FORMS, DNA_DROP_INFO, FACTIONS,
   HARPOON_FIRST_DAY, HARPOON_SECOND_DAY, DUSK_DURATION, MAX_FACTION_ROSTER,
   ALLY_EVOLVE_TRUST, MAX_XP, HUNTER_FAT_MAX, zombieTypePool,
-} from './config.js';
-import { clamp, damp, dampAngle, easeOutCubic, rand, randInt, dist2D, TAU, weighted } from './utils.js';
-import { World } from './world.js';
-import { FX } from './fx.js';
-import { AudioEngine } from './audio.js';
-import { Input } from './input.js';
-import { Player } from './bear.js';
+} from './config.js?v=20261222c';
+import { clamp, damp, dampAngle, easeOutCubic, rand, randInt, dist2D, TAU, weighted } from './utils.js?v=20261222c';
+import { World } from './world.js?v=20261222c';
+import { FX } from './fx.js?v=20261222c';
+import { AudioEngine } from './audio.js?v=20261222c';
+import { Input } from './input.js?v=20261222c';
+import { Player } from './bear.js?v=20261222c';
 import {
   Zombie, Hunter, WildAnimal, Ally, Rabbit, Bird, NightDirector,
   Projectile, BambooWall, DnaPickup,
-} from './entities.js';
-import { UI } from './ui.js';
+} from './entities.js?v=20261222c';
+import { UI } from './ui.js?v=20261222c';
 
 const DAY_TITLES = [
   'The First Night',
@@ -213,10 +213,29 @@ export class Game {
     else if (this.state === 'paused') this.resume();
   }
 
+  // Whenever a clickable overlay appears (reward, defeat, victory, pause,
+  // loadout, title), make sure the cursor is free and no mouse button/drag
+  // state from gameplay is left hanging.
+  releaseInputCapture() {
+    try {
+      if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
+    } catch { /* ignore */ }
+    const input = this.input;
+    if (!input) return;
+    input.leftDown = false;
+    input.dragging = false;
+    input.attackQueued = false;
+    input.abilityQueued = false;
+    input.mouseDX = 0;
+    input.mouseDY = 0;
+    input.wheel = 0;
+  }
+
   pause() {
     if (this.state !== 'playing' || this.cutscene) return;
     this.state = 'paused';
     this.input.enabled = false;
+    this.releaseInputCapture();
     this.ui.updateChannelPrompt(null, this.player);
     this.ui.showPause();
   }
@@ -234,6 +253,7 @@ export class Game {
     this.audio.init();
     this.audio.click();
     this.state = 'title';
+    this.releaseInputCapture();
     this.dayEnding = false;
     this.pendingNight = 0;
     this.cutscene = null;
@@ -351,6 +371,7 @@ export class Game {
     this.pendingNextDay = day;
     this.state = 'loadout';
     this.input.enabled = false;
+    this.releaseInputCapture();
     this.ui.updateChannelPrompt(null, this.player);
     this.ui.showHud(false);
     this.ui.hideAllOverlays();
@@ -1188,6 +1209,7 @@ export class Game {
     if (this.day >= this.maxDays) {
       this.state = 'victory';
       this.input.enabled = false;
+      this.releaseInputCapture();
       this.ui.showHud(false);
       this.audio.victory();
       const totalTrust = this.roster.reduce((s, e) => s + e.trust, 0);
@@ -1206,6 +1228,7 @@ export class Game {
     } else {
       this.state = 'reward';
       this.input.enabled = false;
+      this.releaseInputCapture();
       this.ui.showHud(false);
       this.audio.reward();
       this.ui.showReward({
@@ -1238,6 +1261,7 @@ export class Game {
     this.ui.hideBossBar();
     this.audio.duckMusic(1);
     this.input.enabled = false;
+    this.releaseInputCapture();
     this.ui.updateChannelPrompt(null, this.player);
     this.ui.showHud(false);
     this.audio.defeat();
