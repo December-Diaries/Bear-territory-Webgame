@@ -1,4 +1,4 @@
-import { Game } from './game.js?v=20261222q';
+import { Game } from './game.js?v=20261222r';
 
 const canvas = document.getElementById('game-canvas');
 

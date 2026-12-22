@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import {
   FORMS, DNA_DROP_INFO, HUNTER_FAT_MAX, HUNTER_FAT_SCALE_MULT,
-} from './config.js?v=20261222q';
-import { clamp, lerp, damp, easeInOutQuad } from './utils.js?v=20261222q';
+} from './config.js?v=20261222r';
+import { clamp, lerp, damp, easeInOutQuad } from './utils.js?v=20261222r';
 
 // ---------------------------------------------------------------------------
 // Shared helpers
@@ -19,9 +19,11 @@ UNIT_SPHERE_HI.userData.shared = true;
 function createGrizzlyTorsoGeometry() {
   const geo = new THREE.SphereGeometry(1, 18, 12);
   const pos = geo.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
-    let y = pos.getY(i);
+    const rawY = pos.getY(i);
+    let y = rawY;
     const z = pos.getZ(i);
     const towardBack = clamp((1 - z) * 0.5, 0, 1);
     const bulk = 0.84 + towardBack * 0.32; // narrow chest → broad rump/back
@@ -33,8 +35,23 @@ function createGrizzlyTorsoGeometry() {
     y += hump * 0.82;
     const humpX = 1 + hump * 0.13;
     pos.setXYZ(i, x * bulk * humpX, y * bulk, z);
+
+    // Darker, mottled brown fur texture painted across the upper shoulder
+    // hump via vertex colours (blends back to normal coat around the edges).
+    const hz2 = (z - 0.14) / 0.48;
+    const heightMask = clamp((rawY + 0.05) / 1.05, 0, 1);
+    const humpMask = clamp(Math.exp(-hz2 * hz2) * heightMask * 1.2, 0, 1);
+    const grain = 0.5 + 0.5 * Math.sin(x * 9.5 + rawY * 7.5 + z * 6.5);
+    const strokes = 0.5 + 0.5 * Math.sin(x * 17.0 - z * 14.0 + Math.cos(rawY * 11.0) * 2.0);
+    const texture = 0.65 * strokes + 0.35 * grain;
+    const tone = (0.32 + 0.30 * texture) * (0.9 + 0.1 * Math.cos(z * 3.0));
+    const hm = Math.pow(humpMask, 1.05);
+    colors[i * 3] = 1 - hm * (1 - tone);
+    colors[i * 3 + 1] = 1 - hm * (1 - tone * 0.95);
+    colors[i * 3 + 2] = 1 - hm * (1 - tone * 0.86);
   }
   pos.needsUpdate = true;
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
   geo.computeBoundingSphere();
   return geo;
@@ -94,6 +111,7 @@ export class BearModel {
     const c = FORMS.grizzly.colors;
     this.mats = {
       body: stdMat(c.body),
+      torso: stdMat(c.body, { vertexColors: true }),
       bodyDark: stdMat(c.bodyDark),
       belly: stdMat(c.belly),
       muzzle: stdMat(c.muzzle),
@@ -126,7 +144,7 @@ export class BearModel {
 
     // Grizzly uses this single torso piece instead of the stacked rump/chest/
     // belly/hump/neck parts; scaled and shown per form below.
-    const torso = new THREE.Mesh(createGrizzlyTorsoGeometry(), m.body);
+    const torso = new THREE.Mesh(createGrizzlyTorsoGeometry(), m.torso);
     torso.scale.set(0.8, 0.56, 1.13);
     torso.position.set(0, 1.16, -0.02);
     torso.visible = false;
@@ -390,6 +408,7 @@ export class BearModel {
 
   _applyColors(c) {
     this.mats.body.color.copy(c.body);
+    this.mats.torso.color.copy(c.body);
     this.mats.bodyDark.color.copy(c.bodyDark);
     this.mats.belly.color.copy(c.belly);
     this.mats.muzzle.color.copy(c.muzzle);
@@ -556,6 +575,7 @@ export class BearModel {
       this.morphT = Math.min(1, this.morphT + dt / this.morphDur);
       const e = easeInOutQuad(this.morphT);
       this.mats.body.color.lerpColors(this.fromColors.body, this.toColors.body, e);
+      this.mats.torso.color.copy(this.mats.body.color);
       this.mats.bodyDark.color.lerpColors(this.fromColors.bodyDark, this.toColors.bodyDark, e);
       this.mats.belly.color.lerpColors(this.fromColors.belly, this.toColors.belly, e);
       this.mats.muzzle.color.lerpColors(this.fromColors.muzzle, this.toColors.muzzle, e);
@@ -587,7 +607,7 @@ export class BearModel {
       this.tmpColor.copy(this.glowColor);
       emissiveIntensity = this.morphGlow * 0.85;
     }
-    for (const key of ['body', 'bodyDark', 'belly', 'muzzle', 'earInner']) {
+    for (const key of ['body', 'torso', 'bodyDark', 'belly', 'muzzle', 'earInner']) {
       const mat = this.mats[key];
       if (emissiveIntensity > 0.01) {
         mat.emissive.copy(this.tmpColor);

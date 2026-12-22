@@ -7,15 +7,15 @@ import {
   HARPOON_CARRIER_CHANCE, NIGHT_DURATION, MAX_FACTION_ROSTER,
   HUNTER_FAT_MAX, HUNTER_FAT_HP_MULT, HUNTER_FAT_DMG_MULT, HUNTER_FAT_SPEED_MULT,
   zombieTypePool, hunterTypePool, DNA_DROP_INFO,
-} from './config.js?v=20261222q';
+} from './config.js?v=20261222r';
 import {
   createHumanoidZombie, createHumanoidZombieBoss, createHumanoidHunter,
   createQuadruped, createBird, createBambooStalk, createDnaPickupModel,
   makeBar, makeLabel, disposeObject,
-} from './models.js?v=20261222q';
+} from './models.js?v=20261222r';
 import {
   TAU, clamp, lerp, damp, dampAngle, dist2D, rand, easeOutCubic, weighted, choice,
-} from './utils.js?v=20261222q';
+} from './utils.js?v=20261222r';
 
 const ICE_GEO = new THREE.IcosahedronGeometry(1, 0);
 ICE_GEO.userData.shared = true;

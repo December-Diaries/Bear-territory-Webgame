@@ -330,6 +330,11 @@ chest (0.63×0.46×0.76), with the tail moved back to match, while other forms k
 original proportions; and Panda's **Bamboo Grove** ability cooldown increased from 8s to
 **12s**. Full 10-night soak still reaches victory with no console errors.
 
+Grizzly hump texture pass verified: the single torso mesh now carries per-vertex colours
+forming a mottled darker-brown fur patch across the shoulder hump (smoothly fading into the
+normal coat), with its own vertex-coloured material synced through form morphs and hurt
+flashes. Side/title screenshots confirm the darker textured hump. No console errors.
+
 Grizzly proportions pass verified: the single torso geometry now includes a prominent
 shoulder hump blended into the back; the body is longer/massive (0.84×0.56×1.22), the head
 is longer and held lower/forward (scale 1.12×1.04×1.28, pos 0, 1.55, 1.15) with smaller
