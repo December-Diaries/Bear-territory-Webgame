@@ -4,20 +4,20 @@ import {
   dailyWildAnimals, FORMS, DEFAULT_FORMS, DNA_DROP_INFO, FACTIONS,
   HARPOON_FIRST_DAY, HARPOON_SECOND_DAY, DUSK_DURATION, MAX_FACTION_ROSTER,
   ALLY_EVOLVE_TRUST, MAX_XP, HUNTER_FAT_MAX, zombieTypePool, rollMarketOffers, DAWN_RECOVERY,
-} from './config.js?v=20261222n';
+} from './config.js?v=20261222o';
 import {
   clamp, damp, dampAngle, easeOutCubic, lerp, smoothstep, rand, randInt, dist2D, TAU, weighted,
-} from './utils.js?v=20261222n';
-import { World } from './world.js?v=20261222n';
-import { FX } from './fx.js?v=20261222n';
-import { AudioEngine } from './audio.js?v=20261222n';
-import { Input } from './input.js?v=20261222n';
-import { Player } from './bear.js?v=20261222n';
+} from './utils.js?v=20261222o';
+import { World } from './world.js?v=20261222o';
+import { FX } from './fx.js?v=20261222o';
+import { AudioEngine } from './audio.js?v=20261222o';
+import { Input } from './input.js?v=20261222o';
+import { Player } from './bear.js?v=20261222o';
 import {
   Zombie, Hunter, WildAnimal, Ally, Rabbit, Bird, NightDirector,
   Projectile, BambooWall, DnaPickup,
-} from './entities.js?v=20261222n';
-import { UI } from './ui.js?v=20261222n';
+} from './entities.js?v=20261222o';
+import { UI } from './ui.js?v=20261222o';
 
 const DAY_TITLES = [
   'The First Night',
@@ -877,12 +877,15 @@ export class Game {
       freeze: freezeDuration,
       pierce: true,
       life: 0.9,
-      radius: 0.42,
+      coneRadius: 1.85,
+      shard: true,
+      radius: 0.55,
       scale: 1.35,
     }));
+    this.fx.ring({ x: sx, z: sz }, { color: 0x9fe8ff, from: 0.25, to: 2.2, duration: 0.28, opacity: 0.55 });
     this.fx.burst(
       { x: sx, y: 1.05, z: sz },
-      { count: 8, color: 0x9fe8ff, color2: 0xffffff, speed: 2.6, life: 0.32, size: 0.24, gravity: -0.4, up: 0.4, radius: 0.25 },
+      { count: 10, color: 0x9fe8ff, color2: 0xffffff, speed: 3.2, life: 0.36, size: 0.3, gravity: -0.4, up: 0.5, radius: 0.3 },
     );
     this.audio.frostBolt();
   }

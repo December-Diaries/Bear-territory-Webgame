@@ -7,15 +7,15 @@ import {
   HARPOON_CARRIER_CHANCE, NIGHT_DURATION, MAX_FACTION_ROSTER,
   HUNTER_FAT_MAX, HUNTER_FAT_HP_MULT, HUNTER_FAT_DMG_MULT, HUNTER_FAT_SPEED_MULT,
   zombieTypePool, hunterTypePool, DNA_DROP_INFO,
-} from './config.js?v=20261222n';
+} from './config.js?v=20261222o';
 import {
   createHumanoidZombie, createHumanoidZombieBoss, createHumanoidHunter,
   createQuadruped, createBird, createBambooStalk, createDnaPickupModel,
   makeBar, makeLabel, disposeObject,
-} from './models.js?v=20261222n';
+} from './models.js?v=20261222o';
 import {
   TAU, clamp, lerp, damp, dampAngle, dist2D, rand, easeOutCubic, weighted, choice,
-} from './utils.js?v=20261222n';
+} from './utils.js?v=20261222o';
 
 const ICE_GEO = new THREE.IcosahedronGeometry(1, 0);
 ICE_GEO.userData.shared = true;
@@ -1000,7 +1000,8 @@ export class Projectile {
   constructor(game, {
     owner, x, y = 1.25, z, target, dirX = null, dirZ = null,
     speed = 15, damage = 8, color = 0xffc56a,
-    effect = null, effectDuration = 1.5, freeze = 0, pierce = false, life = 4, radius = 0.2, scale = 1,
+    effect = null, effectDuration = 1.5, freeze = 0, pierce = false, life = 4,
+    coneRadius = 0, shard = false, radius = 0.2, scale = 1,
   }) {
     this.game = game;
     this.owner = owner;
@@ -1014,13 +1015,17 @@ export class Projectile {
     this.effectDuration = effectDuration;
     this.freeze = freeze;
     this.pierce = pierce;
+    this.coneRadius = coneRadius;
+    this.shard = shard;
     this.hit = new Set();
     this.alive = true;
     this.radius = radius;
     this.life = life;
     this.trailTimer = 0;
 
-    const geo = new THREE.CylinderGeometry(0.035, 0.02, 0.7, 5);
+    const geo = shard
+      ? new THREE.ConeGeometry(0.22, 1.7, 7)
+      : new THREE.CylinderGeometry(0.035, 0.02, 0.7, 5);
     geo.rotateX(Math.PI / 2);
     const mat = new THREE.MeshBasicMaterial({ color, toneMapped: false });
     this.mesh = new THREE.Mesh(geo, mat);
@@ -1056,26 +1061,40 @@ export class Projectile {
 
     // Bolts travel in a straight line along the direction they were fired.
     // They never steer toward the target, so stepping aside dodges them.
+    const prevX = p.x;
+    const prevZ = p.z;
     p.x += this.dirX * this.speed * dt;
     p.z += this.dirZ * this.speed * dt;
     this.group.rotation.y = Math.atan2(this.dirX, this.dirZ);
 
     this.trailTimer -= dt;
     if (this.trailTimer <= 0) {
-      this.trailTimer = 0.06;
+      this.trailTimer = this.shard ? 0.045 : 0.06;
       g.fx.burst(
         { x: p.x, y: p.y, z: p.z },
-        { count: 1, color: this.color, color2: 0xffffff, speed: 0.5, speedMin: 0.05, life: 0.22, size: 0.16, gravity: 0, up: 0, radius: 0.05, drag: 1 },
+        {
+          count: this.shard ? 2 : 1, color: this.color, color2: 0xffffff,
+          speed: this.shard ? 1.2 : 0.5, speedMin: 0.05, life: this.shard ? 0.34 : 0.22,
+          size: this.shard ? 0.36 : 0.16, gravity: 0, up: 0, radius: this.shard ? 0.18 : 0.05, drag: 1,
+        },
       );
     }
 
-    // Friendly frost shards pierce forward, hitting and freezing enemies.
+    // Friendly frost shards sweep a generous cone-like corridor forward,
+    // piercing and freezing everything caught inside their width.
     if (this.friendly) {
+      const segX = p.x - prevX;
+      const segZ = p.z - prevZ;
+      const segLen2 = segX * segX + segZ * segZ || 0.0001;
+      const sweepRadius = this.coneRadius > 0 ? this.coneRadius : this.radius + 0.25;
       for (const e of g.enemies) {
         if (!e.alive || this.hit.has(e)) continue;
         const ep = e.group.position;
-        const hitR = (e.radius || 0.55) + this.radius + 0.25;
-        if (dist2D(p.x, p.z, ep.x, ep.z) < hitR) {
+        const t = clamp(((ep.x - prevX) * segX + (ep.z - prevZ) * segZ) / segLen2, 0, 1);
+        const nearX = prevX + segX * t;
+        const nearZ = prevZ + segZ * t;
+        const hitR = (e.radius || 0.55) + sweepRadius;
+        if (dist2D(nearX, nearZ, ep.x, ep.z) < hitR) {
           this.hit.add(e);
           e.takeDamage(this.damage, {
             knockback: 1.1,

@@ -58,7 +58,7 @@ switches with a full transformation, particles, shockwave rings, light pulse and
 | Form | Passive | Ability |
 | --- | --- | --- |
 | **Grizzly — Earthshaker** | Sturdy hide: 25% less damage | **Quake Slam** — AoE damage + stun |
-| **Polar — Winter's Breath** | Chill aura slows nearby enemies | **Glacial Roar (auto on switch)** — switching into Polar freezes nearby enemies, starts its switch cooldown, and loads **3 freezing frost shards** into your next 3 swipes (shards fly forward, pierce and freeze). No manual ability. |
+| **Polar — Winter's Breath** | Chill aura slows nearby enemies | **Glacial Roar (auto on switch)** — switching into Polar freezes nearby enemies, starts its switch cooldown, and loads **3 large cone frost shards** into your next 3 swipes (big icy cones sweep a 1.85m-radius corridor forward, pierce and freeze). No manual ability. |
 | **Black Bear — Nightstep** | Fastest paws and quickest swipes | **Shadow Dash** — invulnerable dash hitting everything crossed |
 | **Panda — Bamboo Warden** | Balanced guard: 18% less damage, harder shoves | **Bamboo Grove** — ring of low-HP bamboo walls that *slowly* heal you and animals inside (12s cooldown) |
 | **Sloth Bear — Drowsebringer** | Heavy paws: swipes briefly stun | **Drowsy Haze** — makes enemies drowsy, slowing movement and attacks |
@@ -79,9 +79,11 @@ switches with a full transformation, particles, shockwave rings, light pulse and
 - **Grizzly, Black, Panda and Sloth** abilities hold **2 charges**, shared across those
   forms and recharged sequentially.
 - **Polar has no manual ability:** switching into Polar **auto-casts Glacial Roar**, starts
-  Polar's own **switch cooldown** (6s, shown on the card), and loads **3 frost shards** into
-  your next three swipes. Switching into Polar is blocked until that cooldown finishes, and
-  leaving Polar discards unused shards. It does not spend shared ability charges.
+  Polar's own **switch cooldown** (6s, shown on the card), and loads **3 large cone frost
+  shards** into your next three swipes. Each shard is a big icy cone with a generous
+  **1.85m cone hit radius** sweeping its whole travel segment, so near-miss enemies still get
+  hit and frozen. Switching into Polar is blocked until that cooldown finishes, and leaving
+  Polar discards unused shards. It does not spend shared ability charges.
 - **Cooldowns are carried across form switches.** Morphing never resets charges or recharge
   progress; the HUD tracks them on every chosen form card (Polar's card shows its switch
   cooldown bar and 3 frost-shard pips).
@@ -327,6 +329,15 @@ from 40–67s); the Grizzly rig has a visibly larger back/rump mass (0.88×0.68�
 chest (0.63×0.46×0.76), with the tail moved back to match, while other forms keep the
 original proportions; and Panda's **Bamboo Grove** ability cooldown increased from 8s to
 **12s**. Full 10-night soak still reaches victory with no console errors.
+
+Grizzly/clean-shard pass verified: the Grizzly rig now uses **one single torso mesh**
+(247-vertex tapered body, broad back → narrower chest) and hides all the old stacked rump,
+chest, belly patch, hump, neck and shaggy ruff pieces, keeping head, legs and small tail like
+a clean bear silhouette; other forms keep their original multi-part bodies. Polar's frost
+shards are now large forward **ConeGeometry** projectiles (scaled 1.35) with `coneRadius:
+1.85`, segment-swept hit detection and bigger trails — test enemies 0.5m and 1.6m off the
+center line were both hit and frozen, while an enemy far outside the cone took no shard
+damage. No console errors.
 
 Title menu pass verified: the title screen is now just the BEARHOLD title, subtitle,
 short lore and two buttons — a classy sapphire-blue white-text **Enter the Forest** button

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import {
   FORMS, DNA_DROP_INFO, HUNTER_FAT_MAX, HUNTER_FAT_SCALE_MULT,
-} from './config.js?v=20261222n';
-import { clamp, lerp, damp, easeInOutQuad } from './utils.js?v=20261222n';
+} from './config.js?v=20261222o';
+import { clamp, lerp, damp, easeInOutQuad } from './utils.js?v=20261222o';
 
 // ---------------------------------------------------------------------------
 // Shared helpers
@@ -13,6 +13,25 @@ const UNIT_SPHERE_HI = new THREE.SphereGeometry(1, 14, 10);
 // Shared across every creature — never dispose these when an entity dies.
 UNIT_SPHERE.userData.shared = true;
 UNIT_SPHERE_HI.userData.shared = true;
+
+// One-piece grizzly torso: a single rounded body with a fuller back half
+// tapering to the chest (instead of stacked sphere pieces).
+function createGrizzlyTorsoGeometry() {
+  const geo = new THREE.SphereGeometry(1, 18, 12);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const towardBack = clamp((1 - z) * 0.5, 0, 1);
+    const bulk = 0.84 + towardBack * 0.32; // narrow chest → broad rump/back
+    pos.setXYZ(i, x * bulk, y * bulk, z);
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  return geo;
+}
 
 function stdMat(color, opts = {}) {
   return new THREE.MeshStandardMaterial({
@@ -97,6 +116,14 @@ export class BearModel {
     chest.scale.set(0.76, 0.55, 0.84);
     chest.position.set(0, 1.2, 0.28);
     bodyGroup.add(chest);
+
+    // Grizzly uses this single torso piece instead of the stacked rump/chest/
+    // belly/hump/neck parts; scaled and shown per form below.
+    const torso = new THREE.Mesh(createGrizzlyTorsoGeometry(), m.body);
+    torso.scale.set(0.8, 0.56, 1.13);
+    torso.position.set(0, 1.16, -0.02);
+    torso.visible = false;
+    bodyGroup.add(torso);
 
     // pale chest / belly fur
     const belly = new THREE.Mesh(UNIT_SPHERE, m.belly);
@@ -325,7 +352,7 @@ export class BearModel {
     addShadow(this.group);
 
     this.parts = {
-      bodyGroup, rump, chest, belly, hump, neck, tail, head, jaw, legs,
+      bodyGroup, torso, rump, chest, belly, hump, neck, tail, head, jaw, legs,
       ruff, backTufts, blackCrescent, pandaBand, slothChest, pandaPatches,
       claws, upperMeshes, earMeshes,
     };
@@ -384,22 +411,29 @@ export class BearModel {
     p.pandaPatches.visible = panda;
     p.blackCrescent.visible = formId === 'black';
     p.slothChest.visible = sloth;
-    p.ruff.visible = grizzly || sloth;
 
-    // The grizzly carries a much heavier hindquarter/back mass than the
-    // chest, giving the classic sloping bear silhouette; the other coats
-    // keep the balanced torso proportions.
+    // Grizzly is deliberately simple — a single one-piece torso (broad back,
+    // narrower front) like a clean bear silhouette, with the bulky hump,
+    // rump/chest stack, belly patch, neck and shaggy ruff removed.
+    p.torso.visible = grizzly;
+    p.rump.visible = !grizzly;
+    p.chest.visible = !grizzly;
+    p.belly.visible = !grizzly;
+    p.hump.visible = !grizzly;
+    p.neck.visible = !grizzly;
+    p.ruff.visible = sloth;
+
     if (grizzly) {
-      p.rump.scale.set(0.88, 0.68, 0.95);
-      p.rump.position.set(0, 1.16, -0.42);
-      p.chest.scale.set(0.63, 0.46, 0.76);
-      p.chest.position.set(0, 1.12, 0.36);
-      p.tail.position.set(0, 1.22, -1.43);
+      p.torso.scale.set(0.8, 0.56, 1.13);
+      p.torso.position.set(0, 1.16, -0.02);
+      p.tail.position.set(0, 1.27, -1.15);
     } else {
       p.rump.scale.set(0.62, 0.5, 0.8);
       p.rump.position.set(0, 1.12, -0.46);
       p.chest.scale.set(0.76, 0.55, 0.84);
       p.chest.position.set(0, 1.2, 0.28);
+      p.belly.scale.set(0.45, 0.34, 0.72);
+      p.belly.position.set(0, 1.02, 0.42);
       p.tail.position.set(0, 1.21, -1.23);
     }
     // The ridge tufts poked through the back as dark slivers from behind;
@@ -409,9 +443,6 @@ export class BearModel {
     if (sloth) {
       p.ruff.scale.set(1.12, 1.2, 1.08);
       p.ruff.position.set(0, 1.46, 0.36);
-    } else if (grizzly) {
-      p.ruff.scale.set(0.98, 0.92, 0.98);
-      p.ruff.position.set(0, 1.46, 0.4);
     } else {
       p.ruff.scale.set(0.84, 0.72, 0.86);
     }
