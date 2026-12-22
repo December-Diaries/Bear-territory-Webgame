@@ -1,4 +1,4 @@
-import { clamp, weighted, shuffle } from './utils.js?v=20261222p';
+import { clamp, weighted, shuffle } from './utils.js?v=20261222q';
 
 export const MAX_DAYS = 10;
 export const TERRITORY_RADIUS = 31.5;
@@ -74,7 +74,7 @@ export const FORMS = {
     claws: 1.55,
     scale: 1.1,
     hump: 1.0,
-    legThick: 1.12,
+    legThick: 1.22,
     colors: {
       body: 0x7d4b23,
       bodyDark: 0x523017,

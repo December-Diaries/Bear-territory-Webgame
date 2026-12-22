@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import {
   FORMS, DNA_DROP_INFO, HUNTER_FAT_MAX, HUNTER_FAT_SCALE_MULT,
-} from './config.js?v=20261222p';
-import { clamp, lerp, damp, easeInOutQuad } from './utils.js?v=20261222p';
+} from './config.js?v=20261222q';
+import { clamp, lerp, damp, easeInOutQuad } from './utils.js?v=20261222q';
 
 // ---------------------------------------------------------------------------
 // Shared helpers
@@ -27,11 +27,11 @@ function createGrizzlyTorsoGeometry() {
     const bulk = 0.84 + towardBack * 0.32; // narrow chest → broad rump/back
     // Shoulder hump: lift and slightly broaden the upper back behind the
     // head so the single torso has the grizzly's signature silhouette.
-    const hz = (z - 0.22) / 0.42;
+    const hz = (z - 0.2) / 0.5;
     const top = Math.max(0, y);
     const hump = Math.exp(-hz * hz) * top * top;
-    y += hump * 0.85;
-    const humpX = 1 + hump * 0.14;
+    y += hump * 0.82;
+    const humpX = 1 + hump * 0.13;
     pos.setXYZ(i, x * bulk * humpX, y * bulk, z);
   }
   pos.needsUpdate = true;
@@ -267,6 +267,7 @@ export class BearModel {
 
     // ears
     const earMeshes = [];
+    const earInnerMeshes = [];
     for (const s of [-1, 1]) {
       const ear = new THREE.Mesh(UNIT_SPHERE, m.body);
       ear.scale.set(0.175, 0.185, 0.105);
@@ -277,6 +278,7 @@ export class BearModel {
       inner.scale.set(0.085, 0.1, 0.045);
       inner.position.set(s * 0.32, 0.325, 0.035);
       head.add(inner);
+      earInnerMeshes.push(inner);
     }
 
     // panda eye patches
@@ -361,7 +363,7 @@ export class BearModel {
     this.parts = {
       bodyGroup, torso, rump, chest, belly, hump, neck, tail, head, jaw, legs,
       ruff, backTufts, blackCrescent, pandaBand, slothChest, pandaPatches,
-      claws, upperMeshes, earMeshes,
+      claws, upperMeshes, earMeshes, earInnerMeshes,
     };
     this.form = FORMS.grizzly;
     this.featureFormId = 'grizzly';
@@ -431,15 +433,37 @@ export class BearModel {
     p.ruff.visible = sloth;
 
     if (grizzly) {
-      p.torso.scale.set(0.8, 0.56, 1.13);
-      p.torso.position.set(0, 1.16, -0.02);
-      p.tail.position.set(0, 1.27, -1.15);
-      // A larger head balances the big single-piece body.
-      p.head.scale.setScalar(1.22);
-      p.head.position.set(0, 1.7, 1.04);
+      // Long, massive body with the hump rolling into a thick neck; the head
+      // is held lower and further forward, with a longer muzzle and smaller
+      // rounded ears like a real grizzly.
+      p.torso.scale.set(0.84, 0.56, 1.22);
+      p.torso.position.set(0, 1.12, -0.06);
+      p.tail.position.set(0, 1.24, -1.27);
+      p.head.scale.set(1.12, 1.04, 1.28);
+      p.head.position.set(0, 1.55, 1.15);
+      for (const ear of p.earMeshes) {
+        ear.scale.set(0.145, 0.16, 0.09);
+      }
+      for (const inner of p.earInnerMeshes) {
+        inner.scale.set(0.07, 0.088, 0.04);
+      }
+      for (const leg of p.legs) {
+        const side = leg.group.position.x < 0 ? -1 : 1;
+        leg.group.position.set(side * (leg.front ? 0.44 : 0.46), 0.98, leg.front ? 0.66 : -0.72);
+      }
     } else {
-      p.head.scale.setScalar(1);
+      p.head.scale.set(1, 1, 1);
       p.head.position.set(0, 1.66, 1.02);
+      for (const ear of p.earMeshes) {
+        ear.scale.set(0.175, 0.185, 0.105);
+      }
+      for (const inner of p.earInnerMeshes) {
+        inner.scale.set(0.085, 0.1, 0.045);
+      }
+      for (const leg of p.legs) {
+        const side = leg.group.position.x < 0 ? -1 : 1;
+        leg.group.position.set(side * 0.44, 0.98, leg.front ? 0.62 : -0.62);
+      }
       p.rump.scale.set(0.62, 0.5, 0.8);
       p.rump.position.set(0, 1.12, -0.46);
       p.chest.scale.set(0.76, 0.55, 0.84);

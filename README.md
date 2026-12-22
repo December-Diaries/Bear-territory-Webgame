@@ -330,10 +330,12 @@ chest (0.63×0.46×0.76), with the tail moved back to match, while other forms k
 original proportions; and Panda's **Bamboo Grove** ability cooldown increased from 8s to
 **12s**. Full 10-night soak still reaches victory with no console errors.
 
-Grizzly proportions pass verified: the single torso geometry now includes a raised shoulder
-hump (bump on the upper back) and the Grizzly head is scaled 1.22× and repositioned
-(0, 1.70, 1.04) so it balances the body; other forms restore the 1× head. Title, side and
-rear-view screenshots checked with no console errors.
+Grizzly proportions pass verified: the single torso geometry now includes a prominent
+shoulder hump blended into the back; the body is longer/massive (0.84×0.56×1.22), the head
+is longer and held lower/forward (scale 1.12×1.04×1.28, pos 0, 1.55, 1.15) with smaller
+rounded ears, thicker legs (1.22×) and wider leg stance to match a real grizzly silhouette.
+Other forms restore the original head, ears and leg placement. Title, side and rear-view
+screenshots checked with no console errors.
 
 Grizzly/clean-shard pass verified: the Grizzly rig now uses **one single torso mesh**
 (247-vertex tapered body with an integrated shoulder hump, broad back → narrower chest) and
