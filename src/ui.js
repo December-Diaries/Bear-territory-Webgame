@@ -2,8 +2,8 @@ import {
   FORMS, FORM_ORDER, DEFAULT_FORMS, MAX_DAYS, ANIMALS, MAX_TRUST,
   ALLY_EVOLVE_TRUST, TERRITORY_RADIUS,
   RARITIES, ALLY_ABILITIES,
-} from './config.js?v=20261222t';
-import { clamp } from './utils.js?v=20261222t';
+} from './config.js?v=20261222u';
+import { clamp } from './utils.js?v=20261222u';
 
 function $(id) {
   return document.getElementById(id);
@@ -279,12 +279,12 @@ export class UI {
     this.activeForms.forEach((id, index) => {
       const form = FORMS[id];
       if (!form) return;
+      const autoOnSwitch = !!form.autoOnSwitch;
       const card = document.createElement('div');
-      card.className = 'form-card';
+      card.className = `form-card${autoOnSwitch ? ' auto-cast' : ''}`;
       card.dataset.form = id;
       card.style.setProperty('--form-color', form.css);
       card.style.setProperty('--form-glow', hexToRgba(form.glow, 0.36));
-      const autoOnSwitch = !!form.autoOnSwitch;
       const chargeCount = autoOnSwitch ? 3 : 2;
       const chargeTitle = autoOnSwitch
         ? (form.id === 'panda' ? 'Bamboo spears' : 'Frost shards')

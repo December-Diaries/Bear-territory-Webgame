@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import { BearModel } from './models.js?v=20261222t';
+import { BearModel } from './models.js?v=20261222u';
 import {
   FORMS, FORM_ORDER, DEFAULT_FORMS, TERRITORY_RADIUS,
   ABILITY_MAX_CHARGES, COMBO_WINDOW, SAME_FORM_STRAIN_WINDOW, COMBO_STRAIN_MULT,
   COMBOS, comboKey,
-} from './config.js?v=20261222t';
+} from './config.js?v=20261222u';
 import {
   TAU, clamp, lerp, damp, dampAngle, angleDiff, dist2D, rand, easeOutCubic,
-} from './utils.js?v=20261222t';
+} from './utils.js?v=20261222u';
 
 export class Player {
   constructor(game) {

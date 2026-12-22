@@ -1,4 +1,4 @@
-import { clamp, weighted, shuffle } from './utils.js?v=20261222t';
+import { clamp, weighted, shuffle } from './utils.js?v=20261222u';
 
 export const MAX_DAYS = 10;
 export const TERRITORY_RADIUS = 31.5;
@@ -172,7 +172,7 @@ export const FORMS = {
     resist: 0.18,
     passives: 'Balanced guard: takes 18% less damage and swipes shove harder.',
     abilityName: 'Bamboo Grove',
-    abilityDesc: 'Auto-casts when you switch into Panda: raises the healing Bamboo Grove, and your next 3 strikes hurl bamboo spears in a wide cone. Re-entry cooldown.',
+    abilityDesc: 'Auto-casts on switch: raises the healing Bamboo Grove; next 3 strikes hurl wide-cone bamboo spears. Re-entry cooldown.',
     abilityCooldown: 16,
     autoOnSwitch: true,
     morphDuration: 0.58,

@@ -551,6 +551,8 @@ kbd {
   --form-glow: rgba(208, 138, 72, 0.4);
   position: relative;
   width: 186px;
+  height: 148px;
+  display: flex; flex-direction: column;
   padding: 10px 12px 11px;
   border-radius: 13px;
   background: linear-gradient(165deg, rgba(14, 20, 22, 0.82), rgba(7, 10, 12, 0.88));
@@ -608,15 +610,24 @@ kbd {
   font-size: 9.5px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
   color: var(--form-color); margin-top: 5px;
 }
+.form-card.auto-cast { height: 175px; }
 .fc-ability {
   position: relative; z-index: 1;
+  display: flex; flex-direction: column;
+  flex: 1;
   margin-top: 8px; padding-top: 8px;
   border-top: 1px solid rgba(255, 240, 215, 0.09);
 }
 .fc-ability-name { font-size: 11.5px; font-weight: 700; color: #eee2cd; }
-.fc-ability-desc { font-size: 10px; line-height: 1.35; color: var(--ink-faint); margin-top: 3px; min-height: 27px; }
+.fc-ability-desc {
+  font-size: 10px; line-height: 1.35; color: var(--ink-faint);
+  margin-top: 3px; min-height: 27px;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.form-card.auto-cast .fc-ability-desc { -webkit-line-clamp: 5; }
 .fc-cd {
-  height: 4px; margin-top: 8px; border-radius: 3px; overflow: hidden;
+  height: 4px; margin-top: auto; border-radius: 3px; overflow: hidden;
   background: rgba(255, 245, 225, 0.1);
 }
 .fc-cd i {
@@ -1361,4 +1372,9 @@ h1 {
 
 @media (max-height: 760px) {
   #banner:not(.hidden) ~ #toasts { top: 210px; }
+}
+
+@media (max-width: 1120px) {
+  .form-card { height: 116px; }
+  .form-card.auto-cast { height: 128px; }
 }

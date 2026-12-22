@@ -343,6 +343,12 @@ projectiles (scaled 1.35) with `coneRadius: 1.85`, segment-swept hit detection a
 trails — test enemies 0.5m and 1.6m off the center line were both hit and frozen, while an
 enemy far outside the cone took no shard damage. No console errors.
 
+Form-card sizing pass verified: HUD form cards now have fixed heights per class — the
+auto-cast forms (Polar, Panda) are both **175px** tall, and the regular forms (Grizzly,
+Black, Sloth) are both **148px**, all bottom-aligned. Ability text is line-clamped and the
+cooldown bar is pinned to the bottom, so long Panda text no longer stretches its card. No
+console errors.
+
 Panda auto-switch pass verified: switching into Panda auto-casts Bamboo Grove (bamboo walls
 raised, healing zone created), leaves shared ability charges untouched, starts a **16s**
 switch cooldown, and loads **3 bamboo spears**. Four swipes launched exactly 3 green
