@@ -270,6 +270,11 @@ kbd {
   transition: opacity 0.5s ease 0.12s, transform 0.55s cubic-bezier(0.2, 0.85, 0.25, 1) 0.12s;
 }
 .cutscene.active .cutscene-card { opacity: 1; transform: translate(-50%, 0); }
+.cutscene.active.action .cutscene-card {
+  opacity: 0;
+  transform: translate(-50%, 12px);
+  transition: opacity 0.3s ease, transform 0.35s ease;
+}
 .cutscene-kicker {
   font-size: 10.5px; font-weight: 800; letter-spacing: 0.32em; text-transform: uppercase;
   color: #a8ff6b; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.9);

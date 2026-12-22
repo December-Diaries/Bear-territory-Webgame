@@ -1,4 +1,4 @@
-import { clamp, weighted, shuffle } from './utils.js?v=20261222f';
+import { clamp, weighted, shuffle } from './utils.js?v=20261222h';
 
 export const MAX_DAYS = 10;
 export const TERRITORY_RADIUS = 31.5;
@@ -320,8 +320,8 @@ export const ZOMBIE_TYPES = {
     attackCooldown: 1.35, range: 1.95, radius: 0.82, scale: 1.08, knockRes: 0.5, stunRes: 0.3,
   },
   z_rabbit: {
-    name: 'Infected Hare', model: 'z_rabbit', hp: 16, speed: 3.25, damage: 4, infect: 6,
-    attackCooldown: 0.8, range: 0.95, radius: 0.32, scale: 1.05, knockRes: 0, stunRes: 0,
+    name: 'Infected Hare', model: 'z_rabbit', hp: 30, speed: 4.2, damage: 8, infect: 12,
+    attackCooldown: 0.6, range: 1.05, radius: 0.44, scale: 1.5, knockRes: 0.05, stunRes: 0.15,
   },
   harebinder: {
     name: 'Harebinder', model: 'boss', boss: true,

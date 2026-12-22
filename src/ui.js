@@ -1,8 +1,8 @@
 import {
   FORMS, FORM_ORDER, DEFAULT_FORMS, MAX_DAYS, ANIMALS, MAX_TRUST,
   ALLY_EVOLVE_TRUST, FORM_UNLOCKS, TERRITORY_RADIUS,
-} from './config.js?v=20261222f';
-import { clamp } from './utils.js?v=20261222f';
+} from './config.js?v=20261222h';
+import { clamp } from './utils.js?v=20261222h';
 
 function $(id) {
   return document.getElementById(id);
@@ -327,13 +327,19 @@ export class UI {
     clearTimeout(this.cutsceneTimer);
     this.el.cutscene.classList.remove('hidden');
     this.el.cutscene.classList.remove('active');
+    this.el.cutscene.classList.remove('action');
     void this.el.cutscene.offsetWidth;
     requestAnimationFrame(() => this.el.cutscene.classList.add('active'));
+  }
+
+  setCutsceneAction(on) {
+    this.el.cutscene.classList.toggle('action', !!on);
   }
 
   hideCutscene() {
     clearTimeout(this.cutsceneTimer);
     this.el.cutscene.classList.remove('active');
+    this.el.cutscene.classList.remove('action');
     this.el.hud.classList.remove('cinematic');
     this.cutsceneTimer = setTimeout(() => {
       if (!this.el.cutscene.classList.contains('active')) {
@@ -1045,6 +1051,7 @@ export class UI {
     this.el.vignette.classList.remove('danger');
     clearTimeout(this.cutsceneTimer);
     this.el.cutscene.classList.remove('active');
+    this.el.cutscene.classList.remove('action');
     this.el.cutscene.classList.add('hidden');
     this.el.hud.classList.remove('cinematic');
   }

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { rand, randInt, choice, clamp, smoothstep } from './utils.js?v=20261222f';
-import { TERRITORY_RADIUS } from './config.js?v=20261222f';
+import { rand, randInt, choice, clamp, smoothstep } from './utils.js?v=20261222h';
+import { TERRITORY_RADIUS } from './config.js?v=20261222h';
 
 // ---------------------------------------------------------------------------
 // Sky / light palettes
@@ -494,14 +494,18 @@ export class World {
       const r = inside ? rand(11, 27) : rand(29, 45);
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;
-      const s = inside ? rand(0.38, 0.78) : rand(0.5, 1.6);
-      dummy.position.set(x, s * 0.28, z);
+      // Clearing rocks are low decorative stones — they never block the bear.
+      const s = inside ? rand(0.26, 0.52) : rand(0.5, 1.6);
+      dummy.position.set(x, s * (inside ? 0.16 : 0.28), z);
       dummy.rotation.set(Math.random() * 0.5, Math.random() * Math.PI * 2, Math.random() * 0.4);
-      dummy.scale.set(s * rand(0.9, 1.35), s * 0.62, s * rand(0.9, 1.25));
+      dummy.scale.set(
+        s * rand(0.9, 1.35),
+        s * (inside ? 0.44 : 0.62),
+        s * rand(0.9, 1.25),
+      );
       dummy.updateMatrix();
       rocks.setMatrixAt(i, dummy.matrix);
       rocks.setColorAt(i, col.set(choice(rockCols)));
-      if (inside) this.colliders.push({ x, z, r: s * 0.85 });
     }
     rocks.instanceMatrix.needsUpdate = true;
     if (rocks.instanceColor) rocks.instanceColor.needsUpdate = true;

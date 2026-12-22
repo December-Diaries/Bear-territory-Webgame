@@ -4,18 +4,20 @@ import {
   dailyWildAnimals, FORMS, DEFAULT_FORMS, DNA_DROP_INFO, FACTIONS,
   HARPOON_FIRST_DAY, HARPOON_SECOND_DAY, DUSK_DURATION, MAX_FACTION_ROSTER,
   ALLY_EVOLVE_TRUST, MAX_XP, HUNTER_FAT_MAX, zombieTypePool,
-} from './config.js?v=20261222f';
-import { clamp, damp, dampAngle, easeOutCubic, rand, randInt, dist2D, TAU, weighted } from './utils.js?v=20261222f';
-import { World } from './world.js?v=20261222f';
-import { FX } from './fx.js?v=20261222f';
-import { AudioEngine } from './audio.js?v=20261222f';
-import { Input } from './input.js?v=20261222f';
-import { Player } from './bear.js?v=20261222f';
+} from './config.js?v=20261222h';
+import {
+  clamp, damp, dampAngle, easeOutCubic, lerp, smoothstep, rand, randInt, dist2D, TAU, weighted,
+} from './utils.js?v=20261222h';
+import { World } from './world.js?v=20261222h';
+import { FX } from './fx.js?v=20261222h';
+import { AudioEngine } from './audio.js?v=20261222h';
+import { Input } from './input.js?v=20261222h';
+import { Player } from './bear.js?v=20261222h';
 import {
   Zombie, Hunter, WildAnimal, Ally, Rabbit, Bird, NightDirector,
   Projectile, BambooWall, DnaPickup,
-} from './entities.js?v=20261222f';
-import { UI } from './ui.js?v=20261222f';
+} from './entities.js?v=20261222h';
+import { UI } from './ui.js?v=20261222h';
 
 const DAY_TITLES = [
   'The First Night',
@@ -796,11 +798,15 @@ export class Game {
   }
 
   getAllyFollowPoint(ally) {
-    const i = this.allies.indexOf(ally);
+    const i = Math.max(0, this.allies.indexOf(ally));
     const count = Math.max(1, this.allies.length);
-    const a = (i / count) * TAU + Math.PI * 0.5;
     const p = this.player.group.position;
-    const radius = this.allyMode === 'group' ? 2.6 : this.allyMode === 'flee' ? 4.0 : 3.4;
+    const base = this.allyMode === 'group' ? 2.7 : this.allyMode === 'flee' ? 4.3 : 3.5;
+    // Spread into staggered orbits as the pack grows so everyone has room.
+    const radius = base
+      + Math.min(2.8, Math.max(0, count - 4) * 0.42)
+      + (i % 2) * 0.55;
+    const a = (i / count) * TAU + Math.PI * 0.5 + (i % 3) * 0.14;
     return {
       x: clamp(p.x + Math.cos(a) * radius, -TERRITORY_RADIUS + 1, TERRITORY_RADIUS - 1),
       z: clamp(p.z + Math.sin(a) * radius, -TERRITORY_RADIUS + 1, TERRITORY_RADIUS - 1),
@@ -839,13 +845,39 @@ export class Game {
       ? Math.random() * TAU
       : toPlayer + 0.4;
 
+    // Compel every live rabbit toward a staged spot in front of the boss so
+    // the camera can show them being drawn in and transformed.
+    const dirX = Math.sin(angle);
+    const dirZ = Math.cos(angle);
+    const rightX = Math.cos(angle);
+    const rightZ = -Math.sin(angle);
+    const liveRabbits = this.rabbits.filter((r) => r.alive);
+    const sideSlots = [-2.55, 2.45, -1.3, 1.35, -3.3, 3.1];
+    const frontSlots = [2.1, 2.2, 3.15, 3.1, 1.35, 1.3];
+    const stages = liveRabbits.map((r, i) => {
+      const side = sideSlots[i % sideSlots.length] * (i >= sideSlots.length ? 1.2 : 1);
+      const front = frontSlots[i % frontSlots.length];
+      let x = p.x + dirX * front + rightX * side;
+      let z = p.z + dirZ * front + rightZ * side;
+      const rr = Math.hypot(x, z);
+      if (rr > 29.2) { x *= 29.2 / rr; z *= 29.2 / rr; }
+      return { x, z };
+    });
+
     this.cutscene = {
       t: 0,
-      dur: 4.1,
+      dur: 5.8,
       boss,
       angle,
+      shriekAt: 2.5,
       shrieked: false,
+      actionShown: false,
       converted: 0,
+      rabbits: liveRabbits,
+      rabbitFrom: liveRabbits.map((r) => ({ x: r.x, z: r.z })),
+      stages,
+      spawnedHares: [],
+      fxTimer: 0,
       camStart: this.camera.position.clone(),
       focus: new THREE.Vector3(p.x, (boss.height || 4) * 0.58, p.z),
     };
@@ -880,6 +912,8 @@ export class Game {
     const p = boss.group.position;
     const height = boss.height || 4;
     const time = this.time;
+    const dirX = Math.sin(c.angle);
+    const dirZ = Math.cos(c.angle);
 
     this.world.update(dt, time);
     this.fx.update(dt, time);
@@ -891,21 +925,26 @@ export class Game {
     }
     if (boss.attackAnim > 0) boss.attackAnim = Math.max(0, boss.attackAnim - dt);
 
-    // Hero orbit around the boss, low, close, and slowly pushing in.
+    // Camera: hero close-up on the boss, then pulls back and lowers its gaze
+    // to frame the staged rabbits / newly risen hares in front of him.
     const intro = easeOutCubic(clamp(c.t / 0.95, 0, 1));
     const drift = clamp(c.t / c.dur, 0, 1);
-    const angle = c.angle + drift * 0.24;
+    // Pull back early enough that the gathered rabbits are in frame before
+    // the shriek transforms them.
+    const shift = smoothstep(clamp((c.t - (c.shriekAt - 1.15)) / 0.95, 0, 1));
+    const angle = c.angle + drift * 0.22;
     const pitch = 0.13;
-    const dist = 7.4 - 1.1 * easeOutCubic(drift);
-    const focusY = Math.max(2.1, height * 0.54);
+    const introDist = 7.4 - 1.0 * easeOutCubic(clamp(c.t / 2.1, 0, 1));
+    const dist = lerp(introDist, 8.9, shift);
+    const focusMainY = Math.max(2.1, height * 0.54);
     const targetX = p.x + Math.sin(angle) * Math.cos(pitch) * dist;
-    const targetY = focusY + Math.sin(pitch) * dist;
+    const targetY = lerp(focusMainY, 1.5, shift) + Math.sin(pitch) * dist;
     const targetZ = p.z + Math.cos(angle) * Math.cos(pitch) * dist;
     this._desiredCam.set(targetX, Math.max(1.3, targetY), targetZ);
     this.camera.position.lerpVectors(c.camStart, this._desiredCam, intro);
-    c.focus.x = damp(c.focus.x, p.x, 8, dt);
-    c.focus.y = damp(c.focus.y, focusY, 8, dt);
-    c.focus.z = damp(c.focus.z, p.z, 8, dt);
+    c.focus.x = damp(c.focus.x, p.x + dirX * 1.5 * shift, 8, dt);
+    c.focus.y = damp(c.focus.y, lerp(focusMainY, 1.45, shift), 8, dt);
+    c.focus.z = damp(c.focus.z, p.z + dirZ * 1.5 * shift, 8, dt);
     this.camera.lookAt(c.focus);
     this.fx.applyShake(this.camera);
 
@@ -914,17 +953,92 @@ export class Game {
     boss.yaw = dampAngle(boss.yaw, camYaw, 5, dt);
     boss.group.rotation.y = boss.yaw;
 
-    const attackP = boss.attackAnim > 0 ? 1 - boss.attackAnim / boss.attackAnimDur : -1;
-    boss.model.update(dt, time, { moving: false, attackP });
+    const bossAttackP = boss.attackAnim > 0 ? 1 - boss.attackAnim / boss.attackAnimDur : -1;
+    boss.model.update(dt, time, { moving: false, attackP: bossAttackP });
 
-    // First shriek mid-cutscene converts every rabbit in the field.
-    if (!c.shrieked && c.t >= 1.7) {
-      c.shrieked = true;
-      c.converted = boss.performWarrenShriek(this, { fromCutscene: true });
+    if (!c.shrieked) {
+      // Rabbits are lured in a hopping arc to their staging spots around the boss.
+      const stageP = clamp((c.t - 0.35) / 1.8, 0, 1);
+      const ease = smoothstep(stageP);
+      c.fxTimer -= dt;
+      const emitMote = c.fxTimer <= 0;
+      if (emitMote) c.fxTimer = 0.09;
+      for (let i = 0; i < c.rabbits.length; i++) {
+        const r = c.rabbits[i];
+        if (!r.alive) continue;
+        const from = c.rabbitFrom[i];
+        const stage = c.stages[i];
+        r.group.position.x = lerp(from.x, stage.x, ease);
+        r.group.position.z = lerp(from.z, stage.z, ease);
+        r.group.position.y = 0;
+        const faceBossYaw = Math.atan2(p.x - r.group.position.x, p.z - r.group.position.z);
+        r.group.rotation.y = dampAngle(r.group.rotation.y, faceBossYaw, 7, dt);
+        r.yaw = r.group.rotation.y;
+        const hopping = stageP > 0.005 && stageP < 0.995;
+        r.model.update(dt, time, { moving: hopping });
+        if (emitMote) {
+          this.fx.burst(
+            { x: r.group.position.x + rand(-0.25, 0.25), y: rand(0.35, 0.9), z: r.group.position.z + rand(-0.25, 0.25) },
+            { count: 1, color: 0xcf6dff, color2: 0xa8ff6b, speed: 1.5, speedMin: 0.2, life: 0.7, size: 0.2, gravity: 0.3, up: 0.6, radius: 0.15, drag: 0.9 },
+          );
+        }
+      }
+
+      // Fade the title card out so the transformation is clearly visible.
+      if (!c.actionShown && c.t >= 2.05) {
+        c.actionShown = true;
+        this.ui.setCutsceneAction(true);
+      }
+
+      if (c.t >= c.shriekAt) {
+        c.shrieked = true;
+        const before = new Set(this.enemies.filter((e) => e.type === 'z_rabbit'));
+        c.converted = boss.performWarrenShriek(this, { fromCutscene: true });
+        c.spawnedHares = this.enemies.filter((e) => e.type === 'z_rabbit' && e.alive && !before.has(e));
+        for (const r of c.rabbits) {
+          if (r.alive) r.group.position.y = 0;
+        }
+      }
+    } else {
+      // Show the newly infected hares popping up, shaking off the old fur and
+      // baring their teeth toward the camera.
+      const elapsed = c.t - c.shriekAt;
+      for (const h of c.spawnedHares) {
+        if (!h.alive) continue;
+        const pop = easeOutCubic(clamp(elapsed / 0.5, 0, 1));
+        h.group.scale.setScalar(0.2 + 0.8 * pop);
+        h.group.position.y = Math.sin(clamp(elapsed / 0.55, 0, 1) * Math.PI) * 0.45;
+        h.spawnT = 1;
+        const lookYaw = Math.atan2(this.camera.position.x - h.x, this.camera.position.z - h.z);
+        h.yaw = dampAngle(h.yaw, lookYaw, 6, dt);
+        h.group.rotation.y = h.yaw;
+        let attackP = -1;
+        if (elapsed > 0.28 && elapsed < 0.82) attackP = (elapsed - 0.28) / 0.54;
+        h.model.update(dt, time, { moving: false, attackP });
+      }
+      if (elapsed < 0.9) {
+        c.fxTimer -= dt;
+        if (c.fxTimer <= 0) {
+          c.fxTimer = 0.12;
+          for (const h of c.spawnedHares) {
+            if (!h.alive) continue;
+            this.fx.burst(
+              { x: h.x + rand(-0.3, 0.3), y: rand(0.1, 0.6), z: h.z + rand(-0.3, 0.3) },
+              { count: 1, color: 0xa8ff6b, color2: 0xcf6dff, speed: 1.2, speedMin: 0.1, life: 0.65, size: 0.22, gravity: 0.4, up: 0.6, radius: 0.15, drag: 1 },
+            );
+          }
+        }
+      }
     }
 
     if (c.t >= c.dur) {
       const converted = c.converted || 0;
+      for (const h of c.spawnedHares) {
+        if (!h.alive) continue;
+        h.group.scale.setScalar(1);
+        h.group.position.y = 0;
+        h.spawnT = 1;
+      }
       this.ui.hideCutscene();
       this.cutscene = null;
       this.cameraReturn = 0.9;
@@ -1481,7 +1595,12 @@ export class Game {
       const d = dist2D(pp.x, pp.z, w.x, w.z);
       if (d < nearDist) { nearDist = d; nearAnimal = w; }
     }
-    const wantChannel = !!(nearAnimal && input.isDown('KeyE') && player.alive);
+    // Moving cancels soothing so holding E can never pin the bear in place.
+    const movingKeys = input.isDown('KeyW') || input.isDown('KeyS')
+      || input.isDown('KeyA') || input.isDown('KeyD')
+      || input.isDown('ArrowUp') || input.isDown('ArrowDown')
+      || input.isDown('ArrowLeft') || input.isDown('ArrowRight');
+    const wantChannel = !!(nearAnimal && input.isDown('KeyE') && player.alive && !movingKeys);
     for (const w of this.wildAnimals) w.beingSoothed = wantChannel && w === nearAnimal;
     this.ui.updateChannelPrompt(player.alive ? nearAnimal : null, player);
 

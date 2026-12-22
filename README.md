@@ -37,7 +37,7 @@ shaker — is synthesised live with the Web Audio API after your first click.
 | Right click / `F` / `K` | Form ability (2 charges; chain forms for Combos) |
 | `1` `2` `3` | Switch directly to Form Slot 1, 2, or 3 |
 | `Q` | Cycle the three chosen forms |
-| Hold `E` near a wild animal | Soothe it: builds trust, cleanses infection, saves it for tomorrow |
+| Hold `E` near a wild animal | Soothe it: builds trust, cleanses infection, saves it for tomorrow. Pressing movement keys cancels the soothe so you never get pinned in place |
 | `Z` / `X` / `C` | Command allies: **Aggression** / **Group** / **Flee** (or click the buttons in the allies panel when the cursor is free) |
 | `P` / `Esc` | Pause (Resume, Restart run, or Return to Menu) |
 | `M` | Mute |
@@ -106,13 +106,17 @@ switches with a full transformation, particles, shockwave rings, light pulse and
     extra pack bursts in from one edge, announced by a howl, a green trail signal and a
     pulsing `surge` tag on the Infected HUD chip.
   - **Zombie Boss — The Harebinder:** appears on **Night 4** (and again on Night 8 if the
-    first was slain), spawning mid-night with a fully staged **cutscene entry** — letterbox
-    bars, hidden HUD, a low hero camera orbit pushing in on the boss, a title card, a horn
-    sting and ducked music. At the shriek mid-cutscene it **converts every live rabbit in
-    the field into an Infected Hare**, and repeats the warren call every 13s. It has a
-    dedicated top-centre boss health bar, a rabbit-ear crown, bone shoulder spurs, a glowing
-    caged chest core and tattered cloak. Slaying it bursts the horde's morale with a large
-    burst and heals you 15. If it survives to dawn, it falls back into the zombie roster and
+    first was slain), spawning mid-night with an extended **cutscene entry** (about 5.8s) —
+    letterbox bars, hidden HUD, a low hero camera orbit pushing in on the boss, a title card,
+    a horn sting and ducked music. The camera then pulls back while every live rabbit in the
+    field is lured hopping into a semicircle around him, trailing purple-green motes; the
+    title card fades, he shrieks, and on screen **all gathered rabbits burst into Infected
+    Hares**, which pop up, shake off the old fur and lunge toward the camera before play
+    resumes. He repeats the warren call every 13s. Infected Hares are now real threats:
+    **30 HP, 4.2 speed, 8 damage, faster 0.6s bite**, 1.5× larger model. The boss has a
+    dedicated top-centre health bar, rabbit-ear crown, bone shoulder spurs, glowing caged
+    chest core and tattered cloak. Slaying it bursts the horde's morale with a large burst
+    and heals you 15. If it survives to dawn, it falls back into the zombie roster and
     returns as a veteran boss.
 - **The Hunters:** a coordinated human militia — ranged scouts, trappers (Night 2+),
   armoured wardens (Night 4+) and DNA-carrying Poachers. They feel like a tactical squad,
@@ -190,7 +194,12 @@ white arrow is you, pointing in your facing direction; the outer ring marks your
    A downed ally falls back and returns next dawn without trust gain. Command your pack
    with `Z` **Aggression** (hunt nearby enemies), `X` **Group** (stay tight around you and
    guard), or `C` **Flee** (run from nearby enemies without fighting). Their ground rings
-   shift gold, green, or ice-blue to match the active command.
+   shift gold, green, or ice-blue to match the active command. Allies keep personal space:
+   they spread into staggered orbits as the pack grows, push apart from one another instead
+   of clipping, avoid standing inside the bear, and each has a slightly different stride so
+   they don't move like a single blob. Clearing stones and bushes are decorative only (no
+   blocking colliders), and moving while holding `E` cancels soothing — the bear never gets
+   stuck in place.
 6. When the timer reaches zero, dawn breaks: you recover 35% vitality, surviving enemies
    fall back, and the forest offers one random reward (15 possible gifts, no repeats until
    the pool empties).
@@ -258,7 +267,15 @@ projectiles rooting the player with movement blocked until expiry; zombie bite R
 and HUD/overlay, zombie surge spawns with speed timer and HUD tag; and a full 10-night soak
 through to victory with no console errors.
 
-Latest pass verified: red aim line vs amber attack tracer colours, bolts spawning at the
+Latest pass also verified: zero blocking colliders in the clearing and holding `E` + `W`
+still walks the bear freely (soothing cancels on movement); five allies stressed onto the
+same spot separated to 2.4m+ minimum pairwise distance; Infected Hare reports 30 HP, 4.2
+speed, 8 damage and 1.5× model scale; the extended 5.8s Harebinder cutscene stages 3 rabbits
+in front of the boss, fades its title card for the action, converts all 3 at the shriek into
+staged Infected Hares, and lands their pop-up/lunge while keeping them frozen until the
+cutscene ends.
+
+Earlier verified: red aim line vs amber attack tracer colours, bolts spawning at the
 scout's weapon muzzle with recoil triggered, 3-hit boar poaching (alive after hit 1, poached
 after hit 3, hunter becomes well-fed), camera-relative WASD strafing with smooth bear turning
 and no auto camera spin, pointer lock engaging on Enter the Night/Resume (cursor hidden, mouse

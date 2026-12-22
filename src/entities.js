@@ -7,15 +7,15 @@ import {
   HARPOON_CARRIER_CHANCE, NIGHT_DURATION, MAX_FACTION_ROSTER,
   HUNTER_FAT_MAX, HUNTER_FAT_HP_MULT, HUNTER_FAT_DMG_MULT, HUNTER_FAT_SPEED_MULT,
   zombieTypePool, hunterTypePool, DNA_DROP_INFO,
-} from './config.js?v=20261222f';
+} from './config.js?v=20261222h';
 import {
   createHumanoidZombie, createHumanoidZombieBoss, createHumanoidHunter,
   createQuadruped, createBird, createBambooStalk, createDnaPickupModel,
   makeBar, makeLabel, disposeObject,
-} from './models.js?v=20261222f';
+} from './models.js?v=20261222h';
 import {
   TAU, clamp, lerp, damp, dampAngle, dist2D, rand, easeOutCubic, weighted, choice,
-} from './utils.js?v=20261222f';
+} from './utils.js?v=20261222h';
 
 const ICE_GEO = new THREE.IcosahedronGeometry(1, 0);
 ICE_GEO.userData.shared = true;
@@ -129,8 +129,11 @@ export class Enemy {
     } else {
       const species = def.model.slice(2);
       this.model = createQuadruped(species, { infected: true });
+      if (def.scale && def.scale !== 1) {
+        this.model.group.scale.setScalar(this.model.group.scale.x * def.scale);
+      }
     }
-    this.height = this.model.height;
+    this.height = this.model.height * (def.model === 'humanoid' || def.model === 'boss' ? 1 : (def.scale || 1));
 
     this.group = new THREE.Group();
     this.group.add(this.model.group);
@@ -1473,7 +1476,8 @@ export class Ally {
     this.maxHp = Math.round(this.def.hp * trustHp * buff * guardianMult);
     this.hp = this.maxHp;
     this.damage = this.def.damage * trustDmg * buff * guardianMult;
-    this.speed = this.def.speed * (this.evolved ? 1.06 : 1);
+    // Slightly varied stride per animal so the pack doesn't move in lockstep.
+    this.speed = this.def.speed * (this.evolved ? 1.06 : 1) * (0.94 + (entry.id % 5) * 0.025);
     this.range = this.def.range * (this.evolved ? 1.12 : 1);
     this.cooldown = this.def.cooldown * (this.evolved ? 0.84 : 1);
 
@@ -1760,6 +1764,35 @@ export class Ally {
       } else {
         this.yaw = dampAngle(this.yaw, this.yaw + Math.sin(time * 0.6 + this.trust) * 0.2, 1.5, dt);
       }
+    }
+
+    // Personal space: keep pet allies from clipping into one another or the bear.
+    for (const other of g.allies) {
+      if (other === this || !other.alive) continue;
+      const ox = pos.x - other.group.position.x;
+      const oz = pos.z - other.group.position.z;
+      const od = Math.hypot(ox, oz);
+      const minD = (this.radius + other.radius) * 1.35 + 0.35;
+      if (od < minD) {
+        if (od > 0.001) {
+          const push = (minD - od) * 0.5;
+          pos.x += (ox / od) * push;
+          pos.z += (oz / od) * push;
+        } else {
+          const a = this.trust * 1.7 + this.radius * 11 + other.radius * 17;
+          pos.x += Math.cos(a) * 0.35;
+          pos.z += Math.sin(a) * 0.35;
+        }
+      }
+    }
+    const pdx = pos.x - playerPos.x;
+    const pdz = pos.z - playerPos.z;
+    const pd = Math.hypot(pdx, pdz);
+    const minPlayerD = this.radius + 0.9;
+    if (pd < minPlayerD && pd > 0.001) {
+      const push = minPlayerD - pd;
+      pos.x += (pdx / pd) * push;
+      pos.z += (pdz / pd) * push;
     }
 
     // stay in arena
