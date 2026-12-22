@@ -2,8 +2,8 @@ import {
   FORMS, FORM_ORDER, DEFAULT_FORMS, MAX_DAYS, ANIMALS, MAX_TRUST,
   ALLY_EVOLVE_TRUST, FORM_UNLOCKS, TERRITORY_RADIUS,
   RARITIES, ALLY_ABILITIES,
-} from './config.js?v=20261222i';
-import { clamp } from './utils.js?v=20261222i';
+} from './config.js?v=20261222j';
+import { clamp } from './utils.js?v=20261222j';
 
 function $(id) {
   return document.getElementById(id);
@@ -25,14 +25,14 @@ function fmtTime(sec) {
 }
 
 const REWARD_TAGS = {
-  honey: 'Gift of Vitality',
-  thickhide: 'Gift of Vitality',
-  salmon: 'Gift of Vitality',
-  regen: 'Gift of Vitality',
+  honey: 'Gift of Health',
+  thickhide: 'Gift of Health',
+  salmon: 'Gift of Health',
+  regen: 'Gift of Health',
   claws: 'Gift of the Hunt',
   stride: 'Gift of the Hunt',
   breath: 'Gift of the Hunt',
-  pelt: 'Gift of the Hunt',
+  pelt: 'Gift of Health',
   quake: 'Gift of the Grizzly',
   frost: 'Gift of the Polar',
   shadow: 'Gift of the Black Bear',
@@ -40,10 +40,10 @@ const REWARD_TAGS = {
   lullaby: 'Gift of the Sloth Bear',
   harmony: 'Gift of Harmony',
   blessing: 'Gift of Alliance',
-  apple: 'Gift of Vitality',
+  apple: 'Gift of Health',
   bread: 'Gift of the Hunt',
   lollipop: 'Gift of the Hunt',
-  sunglasses: 'Gift of Vitality',
+  sunglasses: 'Gift of Health',
   trailmix: 'Gift of Alliance',
   goldenlollipop: 'Legendary Gift',
   moonstone: 'Legendary Gift',
@@ -168,6 +168,7 @@ export class UI {
       marketOffers: $('market-offers'),
       marketTitle: $('market-title'),
       marketSub: $('market-sub'),
+      marketRecovery: $('market-recovery'),
       rewardAllies: $('reward-allies'),
       btnReward: $('btn-reward'),
       pause: $('overlay-pause'),
@@ -531,11 +532,21 @@ export class UI {
     this._renderLoadout();
   }
 
-  showMarket({ day, offers, allyNotes = [] }) {
+  showMarket({ day, offers, allyNotes = [], recovery = null }) {
     this.hideAllOverlays();
     this.marketDay = day;
     this.marketChosen = -1;
     this.el.rewardEyebrow.textContent = `Dawn breaks — Night ${day} survived`;
+    if (this.el.marketRecovery) {
+      if (recovery) {
+        this.el.marketRecovery.textContent = recovery.healed > 0
+          ? `Dawn rest: +${recovery.healed} health  ·  standard +${recovery.amount} each night`
+          : `Dawn rest: health already full  ·  standard +${recovery.amount} each night`;
+        this.el.marketRecovery.classList.remove('hidden');
+      } else {
+        this.el.marketRecovery.classList.add('hidden');
+      }
+    }
     this.el.marketSub.textContent = day >= 9
       ? '"Last dawn before the final night. Choose well — this one is yours for good."'
       : '"Dawn\'s wares, fresh for the road. Pick one — it stays with you."';

@@ -869,9 +869,19 @@ h1 {
   margin: 0; font-size: 12.5px; line-height: 1.45;
   color: #c9c1b1; font-style: italic;
 }
+.market-recovery {
+  display: inline-block;
+  margin-top: 10px; padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em;
+  color: #b7e4a2;
+  background: rgba(158, 213, 140, 0.10);
+  border: 1px solid rgba(158, 213, 140, 0.28);
+}
+.market-recovery.hidden { display: none; }
 .market-offers {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px;
-  margin-top: 20px; text-align: left;
+  margin-top: 14px; text-align: left;
 }
 .market-card {
   position: relative;

@@ -106,7 +106,7 @@ switches with a full transformation, particles, shockwave rings, light pulse and
     extra pack bursts in from one edge, announced by a howl, a green trail signal and a
     pulsing `surge` tag on the Infected HUD chip.
   - **Zombie Boss — The Harebinder:** appears on **Night 4** (and again on Night 8 if the
-    first was slain), spawning mid-night with an extended **cutscene entry** (about 5.8s) —
+    first was slain), spawning mid-night with an extended **cutscene entry** (about 4.6s) —
     letterbox bars, hidden HUD, a low hero camera orbit pushing in on the boss, a title card,
     a horn sting and ducked music. The camera then pulls back while every live rabbit in the
     field is lured hopping into a semicircle around him, trailing purple-green motes; the
@@ -212,18 +212,18 @@ white arrow is you, pointing in your facing direction; the outer ring marks your
        0.65s stun and knockback.
      - The allies panel lists each animal's ability tag (`Pack Howl`, `Boar Dash`,
        `Antler Sweep`) with a tooltip.
-6. When the timer reaches zero, dawn breaks: you recover 35% vitality, surviving enemies
+6. When the timer reaches zero, dawn breaks: you restore a standard **+30 health** (capped at your maximum), surviving enemies
    fall back, and **the Marketman arrives** with three distinct permanent boons to choose
    from. Every boon has a rarity — **Common, Rare, Epic or Legendary** — with better odds
    as the nights go on. Alongside old favourites like Wild Honey and Iron Pelt he sells
-   **Crisp Apple** (+10 max vitality, heal 25), **Warm Bread** (+14 max vitality, +5%
+   **Crisp Apple** (+10 max health, heal 25), **Warm Bread** (+14 max health, +5%
    damage), **Swirl Lollipop** (Rare: +10% hit speed, +5% speed), **Trail Mix** (Rare:
-   allies +10% damage/health), **Cool Sunglasses** (Epic: heal 10 vitality every 10s),
-   **Golden Lollipop** (Legendary: +18% hit speed, +12% damage, +10 max vitality) and
-   **Moonstone Charm** (Legendary: +25% ability recharge, +20 max vitality). Pick one;
+   allies +10% damage/health), **Cool Sunglasses** (Epic: heal 10 health every 10s),
+   **Golden Lollipop** (Legendary: +18% hit speed, +12% damage, +10 max health) and
+   **Moonstone Charm** (Legendary: +25% ability recharge, +20 max health). Pick one;
    Continue unlocks once you choose, then the next loadout opens.
 7. Survive Night 10 to win (the final dawn still grants a last gift of the forest). Lose
-   all vitality at any time and the run ends. Pause, defeat and victory screens all offer
+   all health at any time and the run ends. Pause, defeat and victory screens all offer
    **Return to Menu**, which resets the run cleanly back to the title screen.
 
 ## Project layout
@@ -287,7 +287,14 @@ projectiles rooting the player with movement blocked until expiry; zombie bite R
 and HUD/overlay, zombie surge spawns with speed timer and HUD tag; and a full 10-night soak
 through to victory with no console errors.
 
-Latest round verified: holding `W` *during* the full 5.8s Harebinder cutscene walks the
+Latest polish pass verified: the HUD stat and all boon text now say **Health** (no legacy
+stat wording remains); every survived night restores a standard flat **+30 health** at dawn
+(checked 40 → 70 and capped at max, shown in the Marketman header as `Dawn rest: +30
+health`); and the Harebinder cutscene is trimmed to **4.6s** (shriek at 2.0s, title card
+fading at 1.55s, rabbits staged by ~1.7s, hares popping/lunging after the shriek, play
+resuming at 4.6s) with no console errors.
+
+Latest round verified: holding `W` *during* the full 4.6s Harebinder cutscene walks the
 bear immediately when it ends (no re-press needed) and any pre-cutscene snare/harpoon pull
 is cleared; the Harebinder auto-throws an infected hare on a 5.6–7.6s timer and multi-hare
 throws arc, spin and land at y=0/scale 1 near the bear; Wolf/Boar/Elk abilities trigger from

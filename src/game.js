@@ -3,21 +3,21 @@ import {
   MAX_DAYS, MAX_TRUST, ANIMALS, ALLY_NAMES, REWARDS, TERRITORY_RADIUS,
   dailyWildAnimals, FORMS, DEFAULT_FORMS, DNA_DROP_INFO, FACTIONS,
   HARPOON_FIRST_DAY, HARPOON_SECOND_DAY, DUSK_DURATION, MAX_FACTION_ROSTER,
-  ALLY_EVOLVE_TRUST, MAX_XP, HUNTER_FAT_MAX, zombieTypePool, rollMarketOffers,
-} from './config.js?v=20261222i';
+  ALLY_EVOLVE_TRUST, MAX_XP, HUNTER_FAT_MAX, zombieTypePool, rollMarketOffers, DAWN_RECOVERY,
+} from './config.js?v=20261222j';
 import {
   clamp, damp, dampAngle, easeOutCubic, lerp, smoothstep, rand, randInt, dist2D, TAU, weighted,
-} from './utils.js?v=20261222i';
-import { World } from './world.js?v=20261222i';
-import { FX } from './fx.js?v=20261222i';
-import { AudioEngine } from './audio.js?v=20261222i';
-import { Input } from './input.js?v=20261222i';
-import { Player } from './bear.js?v=20261222i';
+} from './utils.js?v=20261222j';
+import { World } from './world.js?v=20261222j';
+import { FX } from './fx.js?v=20261222j';
+import { AudioEngine } from './audio.js?v=20261222j';
+import { Input } from './input.js?v=20261222j';
+import { Player } from './bear.js?v=20261222j';
 import {
   Zombie, Hunter, WildAnimal, Ally, Rabbit, Bird, NightDirector,
   Projectile, BambooWall, DnaPickup,
-} from './entities.js?v=20261222i';
-import { UI } from './ui.js?v=20261222i';
+} from './entities.js?v=20261222j';
+import { UI } from './ui.js?v=20261222j';
 
 const DAY_TITLES = [
   'The First Night',
@@ -67,6 +67,7 @@ export class Game {
     this.maxDays = MAX_DAYS;
     this.dayEnding = false;
     this.dawnTimer = 0;
+    this.dawnRecovery = 0;
     this.pendingNight = 0;
     this.phaseLabel = 'Dusk';
     this.nightDirector = null;
@@ -363,6 +364,7 @@ export class Game {
     this.stats = { kills: 0, zombiesKilled: 0, huntersKilled: 0, saved: 0, days: 0, combos: 0, dna: 0 };
     this.dayEnding = false;
     this.dawnTimer = 0;
+    this.dawnRecovery = 0;
     this.pendingNight = 0;
     this.nightDirector = null;
     this.groanTimer = 3;
@@ -431,6 +433,7 @@ export class Game {
     this.day = day;
     this.dayEnding = false;
     this.dawnTimer = 0;
+    this.dawnRecovery = 0;
     this.pendingNight = DUSK_DURATION;
     this.phaseLabel = 'Dusk';
     this.cutscene = null;
@@ -649,7 +652,7 @@ export class Game {
     if (!info) return;
     if (this.unlockedForms.includes(info.formId)) {
       this.player.healQuiet(12);
-      this.ui.toast(`${info.name} already studied — vitality restored.`, 'info', 2.4);
+      this.ui.toast(`${info.name} already studied — health restored.`, 'info', 2.4);
       return;
     }
     const form = FORMS[info.formId];
@@ -982,10 +985,10 @@ export class Game {
 
     this.cutscene = {
       t: 0,
-      dur: 5.8,
+      dur: 4.6,
       boss,
       angle,
-      shriekAt: 2.5,
+      shriekAt: 2.0,
       shrieked: false,
       actionShown: false,
       converted: 0,
@@ -998,7 +1001,7 @@ export class Game {
       focus: new THREE.Vector3(p.x, (boss.height || 4) * 0.58, p.z),
     };
     this.activeBoss = boss;
-    boss.attackTimer = 2.5;
+    boss.attackTimer = 2.0;
     boss.yaw = Math.atan2(pp.x - p.x, pp.z - p.z);
     boss.group.rotation.y = boss.yaw;
     this.input.enabled = false;
@@ -1043,14 +1046,14 @@ export class Game {
 
     // Camera: hero close-up on the boss, then pulls back and lowers its gaze
     // to frame the staged rabbits / newly risen hares in front of him.
-    const intro = easeOutCubic(clamp(c.t / 0.95, 0, 1));
+    const intro = easeOutCubic(clamp(c.t / 0.8, 0, 1));
     const drift = clamp(c.t / c.dur, 0, 1);
     // Pull back early enough that the gathered rabbits are in frame before
     // the shriek transforms them.
-    const shift = smoothstep(clamp((c.t - (c.shriekAt - 1.15)) / 0.95, 0, 1));
+    const shift = smoothstep(clamp((c.t - (c.shriekAt - 0.95)) / 0.8, 0, 1));
     const angle = c.angle + drift * 0.22;
     const pitch = 0.13;
-    const introDist = 7.4 - 1.0 * easeOutCubic(clamp(c.t / 2.1, 0, 1));
+    const introDist = 7.4 - 1.0 * easeOutCubic(clamp(c.t / 1.7, 0, 1));
     const dist = lerp(introDist, 8.9, shift);
     const focusMainY = Math.max(2.1, height * 0.54);
     const targetX = p.x + Math.sin(angle) * Math.cos(pitch) * dist;
@@ -1074,7 +1077,7 @@ export class Game {
 
     if (!c.shrieked) {
       // Rabbits are lured in a hopping arc to their staging spots around the boss.
-      const stageP = clamp((c.t - 0.35) / 1.8, 0, 1);
+      const stageP = clamp((c.t - 0.25) / 1.45, 0, 1);
       const ease = smoothstep(stageP);
       c.fxTimer -= dt;
       const emitMote = c.fxTimer <= 0;
@@ -1101,7 +1104,7 @@ export class Game {
       }
 
       // Fade the title card out so the transformation is clearly visible.
-      if (!c.actionShown && c.t >= 2.05) {
+      if (!c.actionShown && c.t >= 1.55) {
         c.actionShown = true;
         this.ui.setCutsceneAction(true);
       }
@@ -1263,7 +1266,7 @@ export class Game {
     this.stats.bosses = (this.stats.bosses || 0) + 1;
     this.activeBoss = null;
     this.ui.hideBossBar();
-    this.ui.toast('The Harebinder is slain — the warren falls silent. (+15 vitality)', 'gold', 4.4);
+    this.ui.toast('The Harebinder is slain — the warren falls silent. (+15 health)', 'gold', 4.4);
     this.ui.banner('Zombie Boss slain', 'The Harebinder falls', 'The infected lose their shepherd.', 2.8);
   }
 
@@ -1436,8 +1439,10 @@ export class Game {
     // no lingering shots after dawn
     for (const pr of this.projectiles) pr.alive = false;
 
-    // a little recovery at first light
-    this.player.heal(Math.max(1, Math.round(this.player.maxHp * 0.35)));
+    // standard dawn recovery: a flat amount of health every night (capped at max)
+    const healthBeforeDawn = this.player.hp;
+    this.player.heal(DAWN_RECOVERY);
+    this.dawnRecovery = Math.max(0, Math.round(this.player.hp - healthBeforeDawn));
 
     // any wild animals still standing are considered saved by dawn
     for (const w of [...this.wildAnimals]) {
@@ -1533,6 +1538,7 @@ export class Game {
       day: this.day,
       offers: this.marketOffers,
       allyNotes: notes.slice(0, 8),
+      recovery: { amount: DAWN_RECOVERY, healed: this.dawnRecovery },
     });
   }
 

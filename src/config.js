@@ -1,4 +1,4 @@
-import { clamp, weighted, shuffle } from './utils.js?v=20261222i';
+import { clamp, weighted, shuffle } from './utils.js?v=20261222j';
 
 export const MAX_DAYS = 10;
 export const TERRITORY_RADIUS = 31.5;
@@ -397,6 +397,8 @@ export const HARPOON_CARRIER_CHANCE = 0.38;
 
 // Survival timer: the night ends at dawn, not when the last enemy falls.
 export const NIGHT_DURATION = (day) => 40 + Math.min(day - 1, 9) * 3; // night 1: 40s, night 10: 67s
+// Standard flat health restored every dawn after surviving a night.
+export const DAWN_RECOVERY = 30;
 export const DUSK_DURATION = 1.6;
 export const MAX_FACTION_ROSTER = 9;
 
@@ -476,7 +478,7 @@ export const REWARDS = [
   // ---- Common
   {
     id: 'honey', title: 'Wild Honey', rarity: 'common', color: '#f2be5c',
-    desc: 'Gift of Vitality: +10 max vitality and a full heal. Sticky, golden, worth it.',
+    desc: 'Gift of Health: +10 max health and a full heal. Sticky, golden, worth it.',
     apply: (game) => {
       game.player.maxHp += 10;
       game.player.hp = game.player.maxHp;
@@ -484,7 +486,7 @@ export const REWARDS = [
   },
   {
     id: 'thickhide', title: 'Thick Hide', rarity: 'common', color: '#c79a6b',
-    desc: 'Gift of Vitality: +20 max vitality and recover 25 health.',
+    desc: 'Gift of Health: +20 max health and recover 25 health.',
     apply: (game) => {
       game.player.maxHp += 20;
       game.player.hp = Math.min(game.player.maxHp, game.player.hp + 25);
@@ -497,7 +499,7 @@ export const REWARDS = [
   },
   {
     id: 'apple', title: 'Crisp Apple', rarity: 'common', color: '#e86a5c',
-    desc: 'Gift of Vitality: +10 max vitality and heal 25 health.',
+    desc: 'Gift of Health: +10 max health and heal 25 health.',
     apply: (game) => {
       game.player.maxHp += 10;
       game.player.heal(25);
@@ -505,7 +507,7 @@ export const REWARDS = [
   },
   {
     id: 'bread', title: 'Warm Bread', rarity: 'common', color: '#d9a45f',
-    desc: 'Gift of the Hunt: +14 max vitality and +5% swipe damage.',
+    desc: 'Gift of the Hunt: +14 max health and +5% swipe damage.',
     apply: (game) => {
       game.player.maxHp += 14;
       game.player.damageMult += 0.05;
@@ -528,17 +530,17 @@ export const REWARDS = [
   },
   {
     id: 'pelt', title: 'Iron Pelt', rarity: 'rare', color: '#b99a7a',
-    desc: 'Gift of Vitality: take 10% less damage from every source.',
+    desc: 'Gift of Health: take 10% less damage from every source.',
     apply: (game) => { game.player.resistBonus = Math.min(0.35, game.player.resistBonus + 0.1); },
   },
   {
     id: 'regen', title: 'Slow Regrowth', rarity: 'rare', color: '#9ed58c',
-    desc: 'Gift of Vitality: regenerate 1.1 vitality per second through the night.',
+    desc: 'Gift of Health: regenerate 1.1 health per second through the night.',
     apply: (game) => { game.player.regen += 1.1; },
   },
   {
     id: 'salmon', title: 'Moonlit Salmon', rarity: 'rare', color: '#7fc7e8',
-    desc: 'Gift of Vitality: +5 max vitality and recover 60% of your maximum health.',
+    desc: 'Gift of Health: +5 max health and recover 60% of your maximum health.',
     apply: (game) => {
       game.player.maxHp += 5;
       game.player.heal(Math.ceil(game.player.maxHp * 0.6));
@@ -554,7 +556,7 @@ export const REWARDS = [
   },
   {
     id: 'trailmix', title: 'Trail Mix', rarity: 'rare', color: '#c9a56b',
-    desc: "Gift of Alliance: +10% ally damage and health, and heal 15 vitality.",
+    desc: "Gift of Alliance: +10% ally damage and health, and heal 15 health.",
     apply: (game) => {
       game.allyBuff += 0.10;
       game.player.heal(15);
@@ -616,7 +618,7 @@ export const REWARDS = [
   },
   {
     id: 'sunglasses', title: 'Cool Sunglasses', rarity: 'epic', color: '#8c7bff',
-    desc: 'Epic boon: heal 10 vitality every 10 seconds, permanently.',
+    desc: 'Epic boon: heal 10 health every 10 seconds, permanently.',
     apply: (game) => {
       const p = game.player;
       p.healEvery = 10;
@@ -628,7 +630,7 @@ export const REWARDS = [
   // ---- Legendary
   {
     id: 'goldenlollipop', title: 'Golden Lollipop', rarity: 'legendary', color: '#ffd166',
-    desc: 'Legendary boon: +18% hit speed, +12% swipe damage and +10 max vitality.',
+    desc: 'Legendary boon: +18% hit speed, +12% swipe damage and +10 max health.',
     apply: (game) => {
       const p = game.player;
       p.attackSpeedMult += 0.18;
@@ -639,7 +641,7 @@ export const REWARDS = [
   },
   {
     id: 'moonstone', title: 'Moonstone Charm', rarity: 'legendary', color: '#9fe4ff',
-    desc: 'Legendary boon: all form abilities recharge 25% faster and +20 max vitality.',
+    desc: 'Legendary boon: all form abilities recharge 25% faster and +20 max health.',
     apply: (game) => {
       const p = game.player;
       p.abilityCdMult = Math.max(0.4, p.abilityCdMult * 0.75);
