@@ -2,8 +2,8 @@ import {
   FORMS, FORM_ORDER, DEFAULT_FORMS, MAX_DAYS, ANIMALS, MAX_TRUST,
   ALLY_EVOLVE_TRUST, TERRITORY_RADIUS,
   RARITIES, ALLY_ABILITIES,
-} from './config.js?v=20261222s';
-import { clamp } from './utils.js?v=20261222s';
+} from './config.js?v=20261222t';
+import { clamp } from './utils.js?v=20261222t';
 
 function $(id) {
   return document.getElementById(id);
@@ -286,7 +286,9 @@ export class UI {
       card.style.setProperty('--form-glow', hexToRgba(form.glow, 0.36));
       const autoOnSwitch = !!form.autoOnSwitch;
       const chargeCount = autoOnSwitch ? 3 : 2;
-      const chargeTitle = autoOnSwitch ? 'Frost shards' : 'Ability charges';
+      const chargeTitle = autoOnSwitch
+        ? (form.id === 'panda' ? 'Bamboo spears' : 'Frost shards')
+        : 'Ability charges';
       card.innerHTML = `
         <div class="fc-top">
           <span class="fc-key">${index + 1}</span>
@@ -474,7 +476,7 @@ export class UI {
         <div class="lc-line"><b>Passive</b> ${form.passives}</div>
         <div class="lc-ability"><b>${form.abilityName}${form.autoOnSwitch ? ' (auto on switch)' : ''}</b> — ${form.abilityDesc}</div>
         <div class="lc-meta">${form.autoOnSwitch
-          ? `Switch cooldown ${form.abilityCooldown}s · auto-cast + 3 frost shards`
+          ? `Switch cooldown ${form.abilityCooldown}s · auto-cast + 3 ${form.id === 'panda' ? 'bamboo spears' : 'frost shards'}`
           : `Cooldown ${form.abilityCooldown}s · 2 charges`}</div>
         <div class="lc-slot-pick">
           <span>${pickLabel}</span>
@@ -830,8 +832,10 @@ export class UI {
     if (trapped) this.el.snareAlertTime.textContent = `${p.rootTimer.toFixed(1)}s`;
     if (p.rotTimer > 0) status += `${status ? ' · ' : ''}Rot ${p.rotTimer.toFixed(1)}s`;
     if (g.hasteTimer > 0) status += `${status ? ' · ' : ''}Pack Howl +28% hit speed ${g.hasteTimer.toFixed(1)}s`;
-    if (p.formId === 'polar' && p.polarStrikesLeft > 0) {
-      status += `${status ? ' · ' : ''}Frost shards ${p.polarStrikesLeft}`;
+    const activeFormDef = FORMS[p.formId];
+    const autoStrikesLeft = p.getAutoStrikes(p.formId);
+    if (activeFormDef && activeFormDef.autoOnSwitch && autoStrikesLeft > 0) {
+      status += `${status ? ' · ' : ''}${p.formId === 'panda' ? 'Bamboo spears' : 'Frost shards'} ${autoStrikesLeft}`;
     }
     if (status !== this.lastStatus) {
       this.lastStatus = status;
@@ -844,11 +848,12 @@ export class UI {
     for (const [id, entry] of this.cardEls) {
       const active = id === p.formId;
       entry.card.classList.toggle('active', active);
-      if (id === 'polar') {
-        const ps = p.getPolarSwitchInfo();
+      const formDef = FORMS[id];
+      if (formDef && formDef.autoOnSwitch) {
+        const ps = p.getSwitchInfo(id);
         entry.cdFill.style.width = `${ps.progress * 100}%`;
         entry.cd.classList.toggle('ready', ps.ready);
-        const shards = active ? p.polarStrikesLeft : (ps.ready ? 3 : 0);
+        const shards = active ? p.getAutoStrikes(id) : (ps.ready ? 3 : 0);
         entry.chargeEls.forEach((el, i) => {
           el.classList.toggle('filled', i < shards);
         });
@@ -1069,13 +1074,13 @@ export class UI {
 
   _updateComboHint(g) {
     const p = g.player;
-    const polarEntryReady = p.activeForms.includes('polar')
-      && p.formId !== 'polar'
-      && p.getPolarSwitchInfo().ready;
+    const autoEntryReady = p.activeForms.some((id) => FORMS[id]?.autoOnSwitch
+      && p.formId !== id
+      && p.getSwitchInfo(id).ready);
     const active = g.state === 'playing' && !g.dayEnding && p.alive
       && p.lastAbilityForm
       && (g.time - p.lastAbilityAt) <= p.getComboWindow()
-      && (p.abilityCharges > 0 || polarEntryReady);
+      && (p.abilityCharges > 0 || autoEntryReady);
     if (!active) {
       if (this.comboSig !== '') {
         this.comboSig = '';
@@ -1087,8 +1092,9 @@ export class UI {
     const pairs = [];
     for (const id of p.activeForms) {
       if (id === p.lastAbilityForm || !FORMS[id]) continue;
-      if (id === 'polar') {
-        if (p.formId === 'polar' || !p.getPolarSwitchInfo().ready) continue;
+      const formDef = FORMS[id];
+      if (formDef?.autoOnSwitch) {
+        if (p.formId === id || !p.getSwitchInfo(id).ready) continue;
       } else if (p.abilityCharges <= 0) {
         continue;
       }

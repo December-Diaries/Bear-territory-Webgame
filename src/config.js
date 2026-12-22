@@ -1,4 +1,4 @@
-import { clamp, weighted, shuffle } from './utils.js?v=20261222s';
+import { clamp, weighted, shuffle } from './utils.js?v=20261222t';
 
 export const MAX_DAYS = 10;
 export const TERRITORY_RADIUS = 31.5;
@@ -102,7 +102,7 @@ export const FORMS = {
     passives: 'Chill aura: slows nearby enemies.',
     abilityName: 'Glacial Roar',
     abilityDesc: 'Auto-casts when you switch into Polar: freezes nearby enemies, and your next 3 strikes fire freezing frost shards. Re-entry cooldown.',
-    abilityCooldown: 6,
+    abilityCooldown: 9,
     autoOnSwitch: true,
     morphDuration: 0.55,
     aura: 'frost',
@@ -172,8 +172,9 @@ export const FORMS = {
     resist: 0.18,
     passives: 'Balanced guard: takes 18% less damage and swipes shove harder.',
     abilityName: 'Bamboo Grove',
-    abilityDesc: 'Raise a ring of bamboo that heals friends inside and blocks enemies.',
-    abilityCooldown: 12,
+    abilityDesc: 'Auto-casts when you switch into Panda: raises the healing Bamboo Grove, and your next 3 strikes hurl bamboo spears in a wide cone. Re-entry cooldown.',
+    abilityCooldown: 16,
+    autoOnSwitch: true,
     morphDuration: 0.58,
     aura: 'bamboo',
     claws: 0.95,

@@ -4,20 +4,20 @@ import {
   dailyWildAnimals, FORMS, DEFAULT_FORMS, DNA_DROP_INFO, FACTIONS,
   HARPOON_FIRST_DAY, HARPOON_SECOND_DAY, DUSK_DURATION, MAX_FACTION_ROSTER,
   ALLY_EVOLVE_TRUST, MAX_XP, HUNTER_FAT_MAX, zombieTypePool, rollMarketOffers, DAWN_RECOVERY,
-} from './config.js?v=20261222s';
+} from './config.js?v=20261222t';
 import {
   clamp, damp, dampAngle, easeOutCubic, lerp, smoothstep, rand, randInt, dist2D, TAU, weighted,
-} from './utils.js?v=20261222s';
-import { World } from './world.js?v=20261222s';
-import { FX } from './fx.js?v=20261222s';
-import { AudioEngine } from './audio.js?v=20261222s';
-import { Input } from './input.js?v=20261222s';
-import { Player } from './bear.js?v=20261222s';
+} from './utils.js?v=20261222t';
+import { World } from './world.js?v=20261222t';
+import { FX } from './fx.js?v=20261222t';
+import { AudioEngine } from './audio.js?v=20261222t';
+import { Input } from './input.js?v=20261222t';
+import { Player } from './bear.js?v=20261222t';
 import {
   Zombie, Hunter, WildAnimal, Ally, Rabbit, Bird, NightDirector,
   Projectile, BambooWall, DnaPickup,
-} from './entities.js?v=20261222s';
-import { UI } from './ui.js?v=20261222s';
+} from './entities.js?v=20261222t';
+import { UI } from './ui.js?v=20261222t';
 
 const DAY_TITLES = [
   'The First Night',
@@ -888,6 +888,38 @@ export class Game {
       { count: 10, color: 0x9fe8ff, color2: 0xffffff, speed: 3.2, life: 0.36, size: 0.3, gravity: -0.4, up: 0.5, radius: 0.3 },
     );
     this.audio.frostBolt();
+  }
+
+  fireBambooShard(origin, facing, damage, stunDuration) {
+    const dirX = Math.sin(facing);
+    const dirZ = Math.cos(facing);
+    const sx = origin.x + dirX * 1.1;
+    const sz = origin.z + dirZ * 1.1;
+    this.projectiles.push(new Projectile(this, {
+      owner: this.player,
+      x: sx,
+      y: 1.05,
+      z: sz,
+      dirX,
+      dirZ,
+      speed: 21,
+      damage,
+      color: 0xa8e08a,
+      stun: stunDuration,
+      pierce: true,
+      life: 0.9,
+      coneRadius: 1.7,
+      shard: true,
+      shardType: 'bamboo',
+      radius: 0.55,
+      scale: 1.3,
+    }));
+    this.fx.ring({ x: sx, z: sz }, { color: 0xa8e08a, from: 0.25, to: 2.0, duration: 0.28, opacity: 0.55 });
+    this.fx.burst(
+      { x: sx, y: 1.05, z: sz },
+      { count: 10, color: 0xa8e08a, color2: 0xf0ede4, speed: 3.2, life: 0.36, size: 0.3, gravity: 0.2, up: 0.5, radius: 0.3 },
+    );
+    this.audio.bamboo();
   }
 
   triggerWolfHowl(ally) {

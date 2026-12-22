@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import { BearModel } from './models.js?v=20261222s';
+import { BearModel } from './models.js?v=20261222t';
 import {
   FORMS, FORM_ORDER, DEFAULT_FORMS, TERRITORY_RADIUS,
   ABILITY_MAX_CHARGES, COMBO_WINDOW, SAME_FORM_STRAIN_WINDOW, COMBO_STRAIN_MULT,
   COMBOS, comboKey,
-} from './config.js?v=20261222s';
+} from './config.js?v=20261222t';
 import {
   TAU, clamp, lerp, damp, dampAngle, angleDiff, dist2D, rand, easeOutCubic,
-} from './utils.js?v=20261222s';
+} from './utils.js?v=20261222t';
 
 export class Player {
   constructor(game) {
@@ -99,12 +99,13 @@ export class Player {
     this.targetable = true;
     this.formsUsed = new Set(['grizzly']);
     this.auraRing.visible = false;
-    // Polar auto-casts on switch and has its own switch-in cooldown plus 3
-    // freezing frost shards loaded into the next three swipes.
-    this.polarSwitchTimer = 0;
-    this.polarSwitchMax = 0;
-    this.polarStrikesLeft = 0;
-    this.polarCdToastAt = -999;
+    // Polar and Panda auto-cast on switch: each has its own switch-in cooldown
+    // plus 3 loaded strikes (frost shards / bamboo spears) that fire on the
+    // next three swipes.
+    this.switchTimers = { polar: 0, panda: 0 };
+    this.switchTimerMax = { polar: 0, panda: 0 };
+    this.autoStrikes = { polar: 0, panda: 0 };
+    this.switchCdToastAt = -999;
 
     // Ability charges are shared across forms and carry over when morphing.
     this.abilityMaxCharges = ABILITY_MAX_CHARGES;
@@ -158,11 +159,11 @@ export class Player {
     this.rotDps = 0;
     this.healEveryTimer = this.healEvery > 0 ? this.healEvery : 0;
     this.hasteFxTimer = 0;
-    this.polarSwitchTimer = 0;
-    this.polarSwitchMax = 0;
-    this.polarStrikesLeft = 0;
-    this.polarCdToastAt = -999;
-    this._polarAbilityToastAt = -999;
+    this.switchTimers = { polar: 0, panda: 0 };
+    this.switchTimerMax = { polar: 0, panda: 0 };
+    this.autoStrikes = { polar: 0, panda: 0 };
+    this.switchCdToastAt = -999;
+    this._autoAbilityToastAt = -999;
   }
 
   // ======================================================================
@@ -326,15 +327,20 @@ export class Player {
     };
   }
 
-  getPolarSwitchInfo() {
-    const total = this.polarSwitchMax > 0 ? this.polarSwitchMax : this.getAbilityCdMax('polar');
-    const remaining = Math.max(0, this.polarSwitchTimer);
+  getSwitchInfo(formId) {
+    const max = this.switchTimerMax?.[formId] || 0;
+    const total = max > 0 ? max : this.getAbilityCdMax(formId);
+    const remaining = Math.max(0, this.switchTimers?.[formId] || 0);
     return {
       remaining,
       total,
       progress: clamp(1 - remaining / Math.max(0.001, total), 0, 1),
       ready: remaining <= 0,
     };
+  }
+
+  getAutoStrikes(formId) {
+    return this.autoStrikes?.[formId] || 0;
   }
 
   getComboWindow() {
@@ -364,12 +370,13 @@ export class Player {
     const form = FORMS[formId];
     if (!form) return;
 
-    // Polar's cooldown gates switching back into Polar Bear.
-    if (formId === 'polar' && !force && this.polarSwitchTimer > 0) {
+    // Auto-cast forms gate re-entry on their switch cooldown.
+    const switchLeft = this.switchTimers?.[formId] || 0;
+    if (form.autoOnSwitch && !force && switchLeft > 0) {
       const g = this.game;
-      if (g.time - (this.polarCdToastAt ?? -99) > 1.2) {
-        this.polarCdToastAt = g.time;
-        g.ui.toast(`Polar Bear is cooling down — ${Math.ceil(this.polarSwitchTimer)}s before switching in.`, 'info', 1.8);
+      if (g.time - (this.switchCdToastAt ?? -99) > 1.2) {
+        this.switchCdToastAt = g.time;
+        g.ui.toast(`${form.name} is cooling down — ${Math.ceil(switchLeft)}s before switching in.`, 'info', 1.8);
       }
       return;
     }
@@ -383,12 +390,12 @@ export class Player {
       this.formLight.color.set(form.glow);
       this.formsUsed.add(formId);
       this.auraRing.visible = false;
-      this.polarStrikesLeft = 0;
+      this.autoStrikes[formId] = 0;
       return;
     }
 
-    // Unused frost shards are lost when leaving Polar Bear.
-    if (prev === 'polar' && formId !== 'polar') this.polarStrikesLeft = 0;
+    // Unused spears/shards are lost when leaving an auto-cast form.
+    if (FORMS[prev]?.autoOnSwitch) this.autoStrikes[prev] = 0;
 
     // NOTE: ability charges, recharge timers and combo state deliberately stay
     // untouched here. The cooldown is carried over to the new form.
@@ -400,14 +407,13 @@ export class Player {
     this.game.ui.onFormChanged(formId);
     this.playMorphFX(formId, prev);
 
-    if (formId === 'polar') this._enterPolar();
+    if (form.autoOnSwitch) this._enterAutoForm(formId);
   }
 
-  _enterPolar() {
+  _enterAutoForm(formId) {
     const g = this.game;
     const pos = this.group.position;
     const p = { x: pos.x, z: pos.z };
-    const formId = 'polar';
     const sinceLast = g.time - this.lastAbilityAt;
     const strained = this.lastAbilityForm === formId && sinceLast <= SAME_FORM_STRAIN_WINDOW;
     const combo = (!strained && this.lastAbilityForm && this.lastAbilityForm !== formId && sinceLast <= this.getComboWindow())
@@ -419,16 +425,14 @@ export class Player {
       combo.comboPower = 1 + this.comboPowerBonus;
       this._comboToast(combo);
     }
-    this._castPolar({
-      pos, p, formId, strained, combo,
-      comboPower: combo ? combo.comboPower : 1,
-    });
+    if (formId === 'polar') this._castPolar({ pos, p, formId, strained, combo, comboPower: combo ? combo.comboPower : 1 });
+    else if (formId === 'panda') this._castPanda({ pos, p, formId, strained, combo, comboPower: combo ? combo.comboPower : 1 });
     this.lastAbilityForm = formId;
     this.lastAbilityAt = g.time;
-    this.polarStrikesLeft = 3;
-    // The form's abilityCooldown is the cooldown to switch into Polar again.
-    this.polarSwitchTimer = this.getAbilityCdMax('polar');
-    this.polarSwitchMax = this.polarSwitchTimer;
+    this.autoStrikes[formId] = 3;
+    // The form's abilityCooldown is the cooldown to switch into it again.
+    this.switchTimers[formId] = this.getAbilityCdMax(formId);
+    this.switchTimerMax[formId] = this.switchTimers[formId];
   }
 
   playMorphFX(formId, prev) {
@@ -522,10 +526,15 @@ export class Player {
       life: 0.32, size: 0.22, gravity: -1.5, up: 0.6, radius: 0.35,
     });
 
-    // Polar's first 3 strikes after switching in launch freezing frost shards.
-    if (form.id === 'polar' && this.polarStrikesLeft > 0) {
-      this.polarStrikesLeft -= 1;
-      g.fireFrostShard(pos, this.facing, 12 * this.damageMult, 2.4 + this.polarFreezeBonus * 0.6);
+    // The first 3 strikes after switching into an auto-cast form launch its
+    // loaded projectile (frost shards / bamboo spears).
+    if (form.autoOnSwitch && this.autoStrikes[form.id] > 0) {
+      this.autoStrikes[form.id] -= 1;
+      if (form.id === 'polar') {
+        g.fireFrostShard(pos, this.facing, 12 * this.damageMult, 2.4 + this.polarFreezeBonus * 0.6);
+      } else if (form.id === 'panda') {
+        g.fireBambooShard(pos, this.facing, 15 * this.damageMult, 0.5);
+      }
     }
 
     const dmg = form.attackDamage * this.damageMult;
@@ -568,10 +577,11 @@ export class Player {
   performAbility(input, cameraYaw, moveDir, moved) {
     const g = this.game;
     const formId = this.formId;
-    if (formId === 'polar') {
-      if (g.time - (this._polarAbilityToastAt ?? -99) > 4) {
-        this._polarAbilityToastAt = g.time;
-        g.ui.toast('Polar Bear has no manual ability — Glacial Roar triggers when you switch into it.', 'info', 2.4);
+    if (FORMS[formId]?.autoOnSwitch) {
+      if (g.time - (this._autoAbilityToastAt ?? -99) > 4) {
+        this._autoAbilityToastAt = g.time;
+        const f = FORMS[formId];
+        g.ui.toast(`${f.name} has no manual ability — ${f.abilityName} triggers when you switch into it.`, 'info', 2.4);
       }
       return;
     }
@@ -1021,7 +1031,9 @@ export class Player {
     // timers
     this.attackTimer = Math.max(0, this.attackTimer - dt);
     this.morphLock = Math.max(0, this.morphLock - dt);
-    if (this.polarSwitchTimer > 0) this.polarSwitchTimer = Math.max(0, this.polarSwitchTimer - dt);
+    for (const id of Object.keys(this.switchTimers)) {
+      if (this.switchTimers[id] > 0) this.switchTimers[id] = Math.max(0, this.switchTimers[id] - dt);
+    }
     this.invuln = Math.max(0, this.invuln - dt);
     this.hurtSfxTimer = Math.max(0, this.hurtSfxTimer - dt);
     if (this.attackAnimT > 0) this.attackAnimT = Math.max(0, this.attackAnimT - dt);
@@ -1218,7 +1230,7 @@ export class Player {
       if (input.consumeAttack() && this.attackTimer <= 0) {
         this.performAttack(input, cameraYaw, { x: dirX, z: dirZ }, moving);
       }
-      if (input.consumeAbility() && (this.abilityCharges > 0 || this.formId === 'polar')) {
+      if (input.consumeAbility() && (this.abilityCharges > 0 || this.form?.autoOnSwitch)) {
         this.performAbility(input, cameraYaw, { x: dirX, z: dirZ }, moving);
       }
     }

@@ -60,7 +60,7 @@ switches with a full transformation, particles, shockwave rings, light pulse and
 | **Grizzly — Earthshaker** | Sturdy hide: 25% less damage | **Quake Slam** — AoE damage + stun |
 | **Polar — Winter's Breath** | Chill aura slows nearby enemies | **Glacial Roar (auto on switch)** — switching into Polar freezes nearby enemies, starts its switch cooldown, and loads **3 large cone frost shards** into your next 3 swipes (big icy cones sweep a 1.85m-radius corridor forward, pierce and freeze). No manual ability. |
 | **Black Bear — Nightstep** | Fastest paws and quickest swipes | **Shadow Dash** — invulnerable dash hitting everything crossed |
-| **Panda — Bamboo Warden** | Balanced guard: 18% less damage, harder shoves | **Bamboo Grove** — ring of low-HP bamboo walls that *slowly* heal you and animals inside (12s cooldown) |
+| **Panda — Bamboo Warden** | Balanced guard: 18% less damage, harder shoves | **Bamboo Grove (auto on switch)** — switching into Panda raises the healing bamboo ring, starts its 16s switch cooldown, and loads **3 bamboo spears** into your next 3 swipes (wide-cone green projectiles that pierce, damage and stun). No manual ability. |
 | **Sloth Bear — Drowsebringer** | Heavy paws: swipes briefly stun | **Drowsy Haze** — makes enemies drowsy, slowing movement and attacks |
 
 ### Unlocking forms
@@ -76,21 +76,23 @@ switches with a full transformation, particles, shockwave rings, light pulse and
 
 ### Ability charges, Combos and anti-spam
 
-- **Grizzly, Black, Panda and Sloth** abilities hold **2 charges**, shared across those
-  forms and recharged sequentially.
-- **Polar has no manual ability:** switching into Polar **auto-casts Glacial Roar**, starts
-  Polar's own **switch cooldown** (6s, shown on the card), and loads **3 large cone frost
-  shards** into your next three swipes. Each shard is a big icy cone with a generous
-  **1.85m cone hit radius** sweeping its whole travel segment, so near-miss enemies still get
-  hit and frozen. Switching into Polar is blocked until that cooldown finishes, and leaving
-  Polar discards unused shards. It does not spend shared ability charges.
+- **Grizzly, Black and Sloth** abilities hold **2 charges**, shared across those forms and
+  recharged sequentially.
+- **Polar and Panda have no manual ability:** switching into either **auto-casts its
+  ability** (Glacial Roar / Bamboo Grove), starts that form's own **switch cooldown**
+  (Polar 9s, Panda 16s, shown on the card), and loads **3 strikes**: Polar's swipes fire
+  large cone **frost shards** (1.85m cone hit radius, sweep the whole travel segment, pierce
+  and freeze), while Panda's swipes hurl cone **bamboo spears** (1.7m cone radius, pierce,
+  damage and stun). Switching into the form is blocked until its cooldown finishes, and
+  leaving it discards unused strikes. Neither spends shared ability charges.
 - **Cooldowns are carried across form switches.** Morphing never resets charges or recharge
-  progress; the HUD tracks them on every chosen form card (Polar's card shows its switch
-  cooldown bar and 3 frost-shard pips).
+  progress; the HUD tracks them on every chosen form card (Polar and Panda cards show
+  their switch cooldown bar and 3 strike pips).
 - Cast a **different** form's ability within the Combo window (4.5s) to trigger a Combo.
-  Polar's auto-cast on switch also counts as its ability for combos — e.g. switch into
-  Polar then cast Grizzly for **Shatterquake**, or cast Panda then switch into Polar for
-  **Winter Grove**. Combos add big radius/damage/status effects and a special callout.
+  An auto-cast on switch also counts as that form's ability for combos — e.g. switch into
+  Polar then cast Grizzly for **Shatterquake**, cast Panda then switch into Polar for
+  **Winter Grove**, or switch into Panda then cast Sloth for **Lullaby Grove**. Combos add
+  big radius/damage/status effects and a special callout.
 - Repeating the **same** form's ability quickly is **strained**: 55% effect and +1.6s extra
   recharge, so spamming one skill is deliberately weaker than chaining two.
 
@@ -306,8 +308,8 @@ projectiles rooting the player with movement blocked until expiry; zombie bite R
 and HUD/overlay, zombie surge spawns with speed timer and HUD tag; and a full 10-night soak
 through to victory with no console errors.
 
-Latest abilities/unlock pass verified: switching into Polar auto-casts Glacial Roar (nearby
-enemies frozen, shared charges untouched, 6s switch cooldown, 3 frost shards); pressing the
+Earlier abilities/unlock pass verified: switching into Polar auto-casted Glacial Roar (nearby
+enemies frozen, shared charges untouched, switch cooldown, 3 frost shards); pressing the
 ability key in Polar does nothing but shows the hint; 4 swipes launched only 3 friendly
 piercing shards which froze both enemies in line; switching back before cooldown was blocked
 with a toast, then allowed after 6s; switching back to polar re-armed 3 shards; polar→grizzly
@@ -327,8 +329,7 @@ shows the loadout normally. No console errors.
 Balance/model pass verified: nights now run **30s on Night 1 up to 48s on Night 10** (down
 from 40–67s); the Grizzly rig has a visibly larger back/rump mass (0.88×0.68×0.95) than its
 chest (0.63×0.46×0.76), with the tail moved back to match, while other forms keep the
-original proportions; and Panda's **Bamboo Grove** ability cooldown increased from 8s to
-**12s**. Full 10-night soak still reaches victory with no console errors.
+original proportions. Full 10-night soak still reaches victory with no console errors.
 
 Grizzly revert verified: the single-piece torso / hump / resized-head experiments were
 reverted and the Grizzly is back on the early multi-part rig (rump, chest, belly patch,
@@ -341,6 +342,15 @@ Polar clean-shard pass verified: Polar's frost shards are large forward **ConeGe
 projectiles (scaled 1.35) with `coneRadius: 1.85`, segment-swept hit detection and bigger
 trails — test enemies 0.5m and 1.6m off the center line were both hit and frozen, while an
 enemy far outside the cone took no shard damage. No console errors.
+
+Panda auto-switch pass verified: switching into Panda auto-casts Bamboo Grove (bamboo walls
+raised, healing zone created), leaves shared ability charges untouched, starts a **16s**
+switch cooldown, and loads **3 bamboo spears**. Four swipes launched exactly 3 green
+`ConeGeometry` bamboo projectiles (coneRadius 1.7, pierce) which hit and stunned enemies
+0.6m and 1.5m off the center line while an enemy far outside the cone was untouched. Pressing
+the ability key in Panda only shows the hint. Re-entering Panda before the cooldown was
+blocked with a toast, then allowed once it elapsed. Polar's switch cooldown is now **9s**.
+HUD cards show switch-cooldown bars and strike pips for both forms. No console errors.
 
 Title menu pass verified: the title screen is now just the BEARHOLD title, subtitle,
 short lore and two buttons — a classy sapphire-blue white-text **Enter the Forest** button

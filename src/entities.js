@@ -7,15 +7,15 @@ import {
   HARPOON_CARRIER_CHANCE, NIGHT_DURATION, MAX_FACTION_ROSTER,
   HUNTER_FAT_MAX, HUNTER_FAT_HP_MULT, HUNTER_FAT_DMG_MULT, HUNTER_FAT_SPEED_MULT,
   zombieTypePool, hunterTypePool, DNA_DROP_INFO,
-} from './config.js?v=20261222s';
+} from './config.js?v=20261222t';
 import {
   createHumanoidZombie, createHumanoidZombieBoss, createHumanoidHunter,
   createQuadruped, createBird, createBambooStalk, createDnaPickupModel,
   makeBar, makeLabel, disposeObject,
-} from './models.js?v=20261222s';
+} from './models.js?v=20261222t';
 import {
   TAU, clamp, lerp, damp, dampAngle, dist2D, rand, easeOutCubic, weighted, choice,
-} from './utils.js?v=20261222s';
+} from './utils.js?v=20261222t';
 
 const ICE_GEO = new THREE.IcosahedronGeometry(1, 0);
 ICE_GEO.userData.shared = true;
@@ -1000,8 +1000,8 @@ export class Projectile {
   constructor(game, {
     owner, x, y = 1.25, z, target, dirX = null, dirZ = null,
     speed = 15, damage = 8, color = 0xffc56a,
-    effect = null, effectDuration = 1.5, freeze = 0, pierce = false, life = 4,
-    coneRadius = 0, shard = false, radius = 0.2, scale = 1,
+    effect = null, effectDuration = 1.5, freeze = 0, stun = 0, pierce = false, life = 4,
+    coneRadius = 0, shard = false, shardType = null, radius = 0.2, scale = 1,
   }) {
     this.game = game;
     this.owner = owner;
@@ -1014,18 +1014,22 @@ export class Projectile {
     this.effect = effect;
     this.effectDuration = effectDuration;
     this.freeze = freeze;
+    this.stun = stun;
     this.pierce = pierce;
     this.coneRadius = coneRadius;
     this.shard = shard;
+    this.shardType = shardType;
     this.hit = new Set();
     this.alive = true;
     this.radius = radius;
     this.life = life;
     this.trailTimer = 0;
 
-    const geo = shard
-      ? new THREE.ConeGeometry(0.22, 1.7, 7)
-      : new THREE.CylinderGeometry(0.035, 0.02, 0.7, 5);
+    const geo = shardType === 'bamboo'
+      ? new THREE.ConeGeometry(0.15, 2.0, 6)
+      : shard
+        ? new THREE.ConeGeometry(0.22, 1.7, 7)
+        : new THREE.CylinderGeometry(0.035, 0.02, 0.7, 5);
     geo.rotateX(Math.PI / 2);
     const mat = new THREE.MeshBasicMaterial({ color, toneMapped: false });
     this.mesh = new THREE.Mesh(geo, mat);
@@ -1097,10 +1101,10 @@ export class Projectile {
         if (dist2D(nearX, nearZ, ep.x, ep.z) < hitR) {
           this.hit.add(e);
           e.takeDamage(this.damage, {
-            knockback: 1.1,
+            knockback: this.stun > 0 ? 1.8 : 1.1,
             dirX: this.dirX,
             dirZ: this.dirZ,
-            stun: 0.12,
+            stun: this.stun || 0.12,
             freezeBonus: false,
           });
           if (e.alive && this.freeze > 0) {
