@@ -90,6 +90,7 @@ export class FX {
     this.rings = [];
     this.slashes = [];
     this.ghosts = [];
+    this.beams = [];
     this.texts = [];
     this.lights = [];
     this._color = new THREE.Color();
@@ -201,6 +202,30 @@ export class FX {
     mesh.renderOrder = 4;
     this.scene.add(mesh);
     this.rings.push({ mesh, t: 0, dur: duration, from, to, opacity, baseY, thickness });
+  }
+
+  // -------------------------------------------------------------------- beam
+
+  beam(from, to, { color = 0xff6a4a, duration = 0.35, radius = 0.045, opacity = 0.9 } = {}) {
+    const a = toXYZ(from);
+    const b = toXYZ(to);
+    const start = new THREE.Vector3(a.x, (a.y || 0) + 1.05, a.z);
+    const end = new THREE.Vector3(b.x, (b.y || 0) + 1.05, b.z);
+    const dir = end.clone().sub(start);
+    const len = dir.length();
+    if (len < 0.05) return;
+    const geo = new THREE.CylinderGeometry(radius, radius * 0.55, len, 6);
+    geo.translate(0, len / 2, 0);
+    const mat = new THREE.MeshBasicMaterial({
+      color, transparent: true, opacity, blending: THREE.AdditiveBlending,
+      depthWrite: false, toneMapped: false,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.copy(start);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+    mesh.renderOrder = 8;
+    this.scene.add(mesh);
+    this.beams.push({ mesh, t: 0, dur: duration, opacity, grow: 0.06 });
   }
 
   // ------------------------------------------------------------------- slash
@@ -402,6 +427,22 @@ export class FX {
       }
     }
 
+    // beams (harpoon lines, projectile streaks)
+    for (let i = this.beams.length - 1; i >= 0; i--) {
+      const b = this.beams[i];
+      b.t += dt;
+      const p = clamp(b.t / b.dur, 0, 1);
+      b.mesh.material.opacity = b.opacity * (1 - p);
+      const w = 1 + p * 0.6;
+      b.mesh.scale.set(w, 1, w);
+      if (p >= 1) {
+        this.scene.remove(b.mesh);
+        b.mesh.geometry.dispose();
+        b.mesh.material.dispose();
+        this.beams.splice(i, 1);
+      }
+    }
+
     // lights
     for (let i = this.lights.length - 1; i >= 0; i--) {
       const l = this.lights[i];
@@ -474,6 +515,12 @@ export class FX {
       g.mesh.material.dispose();
     }
     this.ghosts = [];
+    for (const b of this.beams) {
+      this.scene.remove(b.mesh);
+      b.mesh.geometry.dispose();
+      b.mesh.material.dispose();
+    }
+    this.beams = [];
     for (const l of this.lights) this.scene.remove(l.light);
     this.lights = [];
     for (const t of this.texts) t.el.remove();

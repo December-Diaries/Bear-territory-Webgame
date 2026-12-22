@@ -6,18 +6,54 @@ export const SPAWN_RADIUS = 32.5;
 export const WORLD_LIMIT = 38;
 
 // ---------------------------------------------------------------------------
-// The three coats. Every form can clear every night; each just bends the
-// fight in a different direction.
+// Forms. Each night the player picks three of their unlocked forms. The
+// starting three are always available; Panda and Sloth Bear are recovered
+// from hunters carrying DNA samples.
 // ---------------------------------------------------------------------------
 
-export const FORM_ORDER = ['grizzly', 'polar', 'black'];
+export const DEFAULT_FORMS = ['grizzly', 'polar', 'black'];
+export const FORM_ORDER = ['grizzly', 'polar', 'black', 'panda', 'sloth'];
+
+export const FORM_UNLOCKS = {
+  panda: {
+    dna: 'panda',
+    badge: 'Panda DNA',
+    hint: 'Defeat the Poacher carrying Panda DNA (appears from Night 2).',
+  },
+  sloth: {
+    dna: 'sloth',
+    badge: 'Sloth Bear DNA',
+    hint: 'Defeat the Poacher carrying Sloth Bear DNA (appears from Night 3).',
+  },
+};
+
+export const DNA_DROP_INFO = {
+  panda: {
+    formId: 'panda',
+    name: 'Panda DNA',
+    color: 0xf0eadc,
+    css: '#f0eadc',
+    desc: 'A viable panda gene sample. Recover it to unlock the Panda form.',
+  },
+  sloth: {
+    formId: 'sloth',
+    name: 'Sloth Bear DNA',
+    color: 0xffcf8f,
+    css: '#ffcf8f',
+    desc: 'A viable sloth bear gene sample. Recover it to unlock the Sloth Bear form.',
+  },
+};
+
+export const ABILITY_MAX_CHARGES = 2;
+export const COMBO_WINDOW = 4.5;
+export const SAME_FORM_STRAIN_WINDOW = 4.5;
+export const COMBO_STRAIN_MULT = 0.55;
 
 export const FORMS = {
   grizzly: {
     id: 'grizzly',
     name: 'Grizzly',
     title: 'Earthshaker',
-    key: '1',
     css: '#d68a45',
     glow: 0xffb45a,
     auraCss: '#ffb45a',
@@ -27,13 +63,15 @@ export const FORMS = {
     attackRange: 3.35,
     attackArc: 1.12,
     knockback: 2.6,
+    attackStun: 0.28,
     resist: 0.25,
+    passives: 'Sturdy hide: takes 25% less damage.',
     abilityName: 'Quake Slam',
-    abilityDesc: 'Slam the earth, damaging and stunning every zombie nearby.',
+    abilityDesc: 'Slam the earth, damaging and stunning every enemy nearby.',
     abilityCooldown: 8,
     morphDuration: 0.55,
     aura: 'ember',
-    // visual palette for the bear rig
+    claws: 1.55,
     scale: 1.1,
     hump: 1.0,
     legThick: 1.12,
@@ -50,7 +88,6 @@ export const FORMS = {
     id: 'polar',
     name: 'Polar',
     title: "Winter's Breath",
-    key: '2',
     css: '#8fd3ef',
     glow: 0x8fe4ff,
     auraCss: '#8fe4ff',
@@ -60,14 +97,17 @@ export const FORMS = {
     attackRange: 3.05,
     attackArc: 1.04,
     knockback: 1.5,
+    attackStun: 0,
     resist: 0.1,
+    passives: 'Chill aura: slows nearby enemies.',
     abilityName: 'Glacial Roar',
-    abilityDesc: 'Freeze nearby zombies solid. Frozen prey takes extra damage.',
+    abilityDesc: 'Freeze nearby enemies solid. Frozen prey takes extra damage.',
     abilityCooldown: 9,
     morphDuration: 0.55,
     aura: 'frost',
     auraRadius: 5,
     slowFactor: 0.78,
+    claws: 1.05,
     scale: 1.05,
     hump: 0.22,
     legThick: 1.0,
@@ -84,7 +124,6 @@ export const FORMS = {
     id: 'black',
     name: 'Black Bear',
     title: 'Nightstep',
-    key: '3',
     css: '#b595e8',
     glow: 0xb994ff,
     auraCss: '#b994ff',
@@ -94,12 +133,15 @@ export const FORMS = {
     attackRange: 2.85,
     attackArc: 1.0,
     knockback: 1.0,
+    attackStun: 0,
     resist: 0.05,
+    passives: 'Fastest paws and quickest swipes.',
     abilityName: 'Shadow Dash',
-    abilityDesc: 'Dash through zombies, striking them while passing unharmed.',
+    abilityDesc: 'Dash through enemies, striking them while passing unharmed.',
     abilityCooldown: 4.5,
     morphDuration: 0.42,
     aura: 'shadow',
+    claws: 0.85,
     scale: 0.95,
     hump: 0.12,
     legThick: 0.9,
@@ -112,6 +154,140 @@ export const FORMS = {
       eye: 0xcba6ff,
     },
   },
+  panda: {
+    id: 'panda',
+    name: 'Panda',
+    title: 'Bamboo Warden',
+    css: '#cfe6c1',
+    glow: 0xa8e08a,
+    auraCss: '#a8e08a',
+    speed: 4.85,
+    attackDamage: 31,
+    attackCooldown: 0.72,
+    attackRange: 3.1,
+    attackArc: 1.08,
+    knockback: 2.1,
+    attackStun: 0.12,
+    resist: 0.18,
+    passives: 'Balanced guard: takes 18% less damage and swipes shove harder.',
+    abilityName: 'Bamboo Grove',
+    abilityDesc: 'Raise a ring of bamboo that heals friends inside and blocks enemies.',
+    abilityCooldown: 12,
+    morphDuration: 0.58,
+    aura: 'bamboo',
+    claws: 0.95,
+    scale: 1.03,
+    hump: 0.18,
+    legThick: 1.08,
+    colors: {
+      body: 0xf0ede4,
+      bodyDark: 0x25242a,
+      belly: 0xf8f5ec,
+      muzzle: 0xe4dfd2,
+      earInner: 0x2d2b32,
+      eye: 0x26252c,
+    },
+  },
+  sloth: {
+    id: 'sloth',
+    name: 'Sloth Bear',
+    title: 'Drowsebringer',
+    css: '#d2a070',
+    glow: 0xffc07a,
+    auraCss: '#ffc07a',
+    speed: 4.95,
+    attackDamage: 34,
+    attackCooldown: 0.86,
+    attackRange: 3.25,
+    attackArc: 1.1,
+    knockback: 2.3,
+    attackStun: 0.34,
+    resist: 0.12,
+    passives: 'Heavy paws: swipes briefly stun enemies.',
+    abilityName: 'Drowsy Haze',
+    abilityDesc: 'A heavy haze makes nearby enemies drowsy, slowing movement and attacks.',
+    abilityCooldown: 10.5,
+    morphDuration: 0.58,
+    aura: 'drowsy',
+    claws: 2.1,
+    scale: 1.04,
+    hump: 0.34,
+    legThick: 1.14,
+    colors: {
+      body: 0x3d2b22,
+      bodyDark: 0x1f1612,
+      belly: 0xd7b48a,
+      muzzle: 0xdcc3a4,
+      earInner: 0x5e4034,
+      eye: 0xffd27a,
+    },
+  },
+};
+
+export function comboKey(a, b) {
+  return [a, b].sort().join('+');
+}
+
+export const COMBOS = {
+  'black+grizzly': {
+    name: 'Meteor Pounce',
+    desc: 'A quake-charged dash that hits wider, hits harder and detonates on landing.',
+    color: '#ffb45a',
+  },
+  'black+panda': {
+    name: 'Thornstep',
+    desc: 'The dash leaves a ring of regenerating bamboo and mends you as you pass.',
+    color: '#cfe6c1',
+  },
+  'black+polar': {
+    name: 'Frostfang Dash',
+    desc: 'The dash freezes every enemy it crosses and leaves a chilling wake.',
+    color: '#8fd3ef',
+  },
+  'black+sloth': {
+    name: 'Nightmare Step',
+    desc: 'The dash drags every enemy it passes into a deep, drowsy haze.',
+    color: '#d2a070',
+  },
+  'grizzly+panda': {
+    name: 'Ironroot Bulwark',
+    desc: 'Bamboo walls grow iron-hard and burst outward, stunning nearby enemies.',
+    color: '#d68a45',
+  },
+  'grizzly+polar': {
+    name: 'Shatterquake',
+    desc: 'Ice and stone erupt together: wider blast, bonus damage, freeze and stun.',
+    color: '#bfe9ff',
+  },
+  'grizzly+sloth': {
+    name: 'Weighted Haze',
+    desc: 'The haze stuns enemies and crushes their will to move.',
+    color: '#ffc07a',
+  },
+  'panda+polar': {
+    name: 'Winter Grove',
+    desc: 'The grove freezes enemies at its edge and heals friends far faster.',
+    color: '#a8e08a',
+  },
+  'panda+sloth': {
+    name: 'Lullaby Grove',
+    desc: 'The grove makes every enemy inside drowsy while its healing surges.',
+    color: '#d2a070',
+  },
+  'polar+sloth': {
+    name: 'Winter Slumber',
+    desc: 'A freezing haze locks enemies in place, then leaves them deeply drowsy.',
+    color: '#9fe4ff',
+  },
+};
+
+// ---------------------------------------------------------------------------
+// Enemy factions
+// ---------------------------------------------------------------------------
+
+export const FACTIONS = {
+  zombie: { id: 'zombie', name: 'The Infected', singular: 'infected', css: '#9ed36a', glow: 0x9ed36a },
+  hunter: { id: 'hunter', name: 'The Hunters', singular: 'hunter', css: '#ffb45a', glow: 0xffb45a },
 };
 
 // ---------------------------------------------------------------------------
@@ -147,11 +323,97 @@ export const ZOMBIE_TYPES = {
     name: 'Infected Hare', model: 'z_rabbit', hp: 16, speed: 3.25, damage: 4, infect: 6,
     attackCooldown: 0.8, range: 0.95, radius: 0.32, scale: 1.05, knockRes: 0, stunRes: 0,
   },
+  harebinder: {
+    name: 'Harebinder', model: 'boss', boss: true,
+    bossName: 'The Harebinder', bossTitle: 'Shepherd of the Warren',
+    hp: 560, speed: 1.55, damage: 22, infect: 40,
+    attackCooldown: 1.75, range: 2.45, radius: 1.2, scale: 1, knockRes: 0.8, stunRes: 0.65,
+    ranged: false, summonInterval: 13,
+  },
 };
 
-export const DAY_HP_SCALE = (day) => 1 + (day - 1) * 0.085;
-export const DAY_DMG_SCALE = (day) => 1 + (day - 1) * 0.055;
-export const DAY_SPEED_SCALE = (day) => 1 + (day - 1) * 0.015;
+// ---------------------------------------------------------------------------
+// Hunters — ranged scouts and poachers, tough trappers and wardens.
+// Shooters are deliberately lighter than the melee bruisers: their bolts fly
+// straight now, so a moving bear can sidestep them.
+// ---------------------------------------------------------------------------
+
+export const HUNTER_TYPES = {
+  scout: {
+    name: 'Scout', model: 'hunter_scout', hp: 42, speed: 3.0, damage: 5,
+    attackCooldown: 1.7, range: 9.5, preferredRange: 7.0, radius: 0.48, scale: 0.96,
+    knockRes: 0.05, stunRes: 0, ranged: true, projectileSpeed: 12.5, projectileColor: 0xffc56a,
+    minDay: 1,
+  },
+  trapper: {
+    name: 'Trapper', model: 'hunter_trapper', hp: 74, speed: 2.45, damage: 10,
+    attackCooldown: 1.6, range: 2.05, radius: 0.58, scale: 1.05,
+    knockRes: 0.2, stunRes: 0.08, ranged: false, minDay: 2,
+    snare: true, snareCooldown: 9.5,
+  },
+  warden: {
+    name: 'Warden', model: 'hunter_warden', hp: 126, speed: 1.6, damage: 14,
+    attackCooldown: 1.8, range: 1.85, radius: 0.78, scale: 1.34,
+    knockRes: 0.45, stunRes: 0.25, ranged: false, minDay: 4,
+  },
+  poacher: {
+    name: 'Poacher', model: 'hunter_poacher', hp: 82, speed: 2.65, damage: 6,
+    attackCooldown: 1.55, range: 8.5, preferredRange: 6.8, radius: 0.54, scale: 1.04,
+    knockRes: 0.1, stunRes: 0.05, ranged: true, projectileSpeed: 11.5, projectileColor: 0x9be08a,
+    dnaCarrier: true, minDay: 2,
+  },
+};
+
+// Hunters that poach wildlife grow fat on the meat. Each poached animal adds
+// one "well-fed" level, carried on the survivor roster into the next night:
+// bulkier (and larger) next day, tougher, a little heavier on their feet.
+export const HUNTER_FAT_MAX = 4;
+export const HUNTER_FAT_HP_MULT = 0.16;
+export const HUNTER_FAT_DMG_MULT = 0.07;
+export const HUNTER_FAT_SPEED_MULT = 0.05;
+export const HUNTER_FAT_SCALE_MULT = 0.045;
+
+// Difficulty comes mostly from new mechanics and veterancy rather than huge
+// stat inflation. These scales are intentionally gentle.
+export const DAY_HP_SCALE = (day) => 1 + (day - 1) * 0.06;
+export const DAY_DMG_SCALE = (day) => 1 + (day - 1) * 0.036;
+export const DAY_SPEED_SCALE = (day) => 1 + (day - 1) * 0.012;
+export const MAX_XP = 6;
+export const XP_HP_SCALE = (xp) => 1 + xp * 0.11;
+export const XP_DMG_SCALE = (xp) => 1 + xp * 0.065;
+export const XP_SPEED_SCALE = (xp) => 1 + Math.min(xp, 4) * 0.022;
+export const XP_STUN_RES = (xp) => Math.min(0.4, xp * 0.045);
+export const XP_KNOCK_RES = (xp) => Math.min(0.35, xp * 0.035);
+
+// Harpoons are introduced on Night 4. One faction arms itself first; the
+// other catches up on Night 7.
+export const HARPOON_FIRST_DAY = 4;
+export const HARPOON_SECOND_DAY = 7;
+export const HARPOON_COOLDOWN = 15;
+export const HARPOON_RANGE = 15.5;
+export const HARPOON_MIN_RANGE = 4.2;
+export const HARPOON_PULL_DURATION = 0.55;
+export const HARPOON_CARRIER_CHANCE = 0.38;
+
+// Survival timer: the night ends at dawn, not when the last enemy falls.
+export const NIGHT_DURATION = (day) => 68 + Math.min(day - 1, 9) * 4; // night 1: 68s, night 10: 104s
+export const DUSK_DURATION = 1.6;
+export const MAX_FACTION_ROSTER = 9;
+
+export function zombieTypePool(day) {
+  const pool = [['walker', 6]];
+  if (day >= 2) pool.push(['runner', 2.2 + (day - 2) * 0.35]);
+  if (day >= 4) pool.push(['brute', 1.2 + (day - 4) * 0.35]);
+  return pool;
+}
+
+export function hunterTypePool(day) {
+  const pool = [];
+  if (day >= 1) pool.push(['scout', 3.6]);
+  if (day >= 2) pool.push(['trapper', 2.4 + (day - 2) * 0.3]);
+  if (day >= 4) pool.push(['warden', 1.0 + (day - 4) * 0.35]);
+  return pool;
+}
 
 // ---------------------------------------------------------------------------
 // Wild animals (can be infected or saved)
@@ -178,6 +440,8 @@ export const ALLY_NAMES = [
 ];
 
 export const MAX_TRUST = 5;
+export const ALLY_EVOLVE_TRUST = 3;
+export const ALLY_GUARDIAN_STAT_MULT = 1.32;
 export const TRUST_COLORS = ['#f0b565', '#f6d47a', '#ffe7a3', '#fff1c9', '#fff9e6'];
 
 // ---------------------------------------------------------------------------
@@ -213,8 +477,16 @@ export const REWARDS = [
   },
   {
     id: 'breath', title: 'Deep Breath', icon: '🫁', color: '#9ad7c8',
-    desc: 'All form abilities recover 15% faster.',
+    desc: 'All form abilities recharge 15% faster, and you hold two charges.',
     apply: (game) => { game.player.abilityCdMult = Math.max(0.45, game.player.abilityCdMult * 0.85); },
+  },
+  {
+    id: 'harmony', title: 'Forest Harmony', icon: '🔁', color: '#bfe9ff',
+    desc: 'Combo window lasts 1.5s longer and Combo effects are 15% stronger.',
+    apply: (game) => {
+      game.player.comboWindowBonus += 1.5;
+      game.player.comboPowerBonus += 0.15;
+    },
   },
   {
     id: 'quake', title: "Earthshaker's Fury", icon: '⛰️', color: '#d68a45',
@@ -239,6 +511,23 @@ export const REWARDS = [
       game.player.blackDashBonus += 2.5;
       game.player.blackDamageBonus += 10;
       game.player.blackCdBonus += 1.2;
+    },
+  },
+  {
+    id: 'bamboo', title: 'Bamboo Heart', icon: '🎋', color: '#a8e08a',
+    desc: 'Bamboo Grove reaches 0.8m further, heals 25% more and its stalks are tougher.',
+    apply: (game) => {
+      game.player.pandaRadiusBonus += 0.8;
+      game.player.pandaHealMult += 0.25;
+      game.player.pandaWallHpBonus += 25;
+    },
+  },
+  {
+    id: 'lullaby', title: 'Lullaby', icon: '🌙', color: '#ffc07a',
+    desc: 'Drowsy Haze lasts 1.5s longer and reaches 1.2m further.',
+    apply: (game) => {
+      game.player.slothDurationBonus += 1.5;
+      game.player.slothRadiusBonus += 1.2;
     },
   },
   {
@@ -267,62 +556,11 @@ export const REWARDS = [
 ];
 
 // ---------------------------------------------------------------------------
-// Day / wave composition
+// Wild animal spawning
 // ---------------------------------------------------------------------------
-
-export function buildDayWaves(day) {
-  const total = 5 + day * 2; // day 1 → 7, day 10 → 25
-  const bruteCount = day >= 5 ? Math.min(3, Math.floor((day - 3) / 2)) : 0;
-  const runnerCount = day >= 3 ? Math.round(total * (0.14 + (day - 3) * 0.012)) : 0;
-  const walkerCount = total - bruteCount - runnerCount;
-  const waveCount = day <= 3 ? 3 : day <= 7 ? 4 : 5;
-
-  const waves = Array.from({ length: waveCount }, () => []);
-  const weights = Array.from({ length: waveCount }, (_, i) => 0.75 + i * 0.4);
-  const totalW = weights.reduce((a, b) => a + b, 0);
-  const counts = weights.map((w) => Math.max(1, Math.round((total * w) / totalW)));
-
-  let sum = counts.reduce((a, b) => a + b, 0);
-  let idx = waveCount - 1;
-  while (sum < total) { counts[idx]++; sum++; idx = idx > 0 ? idx - 1 : waveCount - 1; }
-  while (sum > total) {
-    if (counts[idx] > 1) { counts[idx]--; sum--; }
-    idx = idx > 0 ? idx - 1 : waveCount - 1;
-  }
-
-  const nonBrutes = shuffle([
-    ...Array(walkerCount).fill('walker'),
-    ...Array(runnerCount).fill('runner'),
-  ]);
-  const brutes = Array(bruteCount).fill('brute');
-  let p = 0;
-  let brutesLeft = brutes.length;
-
-  for (let w = 0; w < waveCount; w++) {
-    for (let k = 0; k < counts[w]; k++) {
-      const remainingSlots = counts[w] - k;
-      const lateWave = w >= waveCount - Math.max(2, Math.ceil(bruteCount / 2));
-      const shouldBrute = brutesLeft > 0 && lateWave && (remainingSlots <= brutesLeft || w === waveCount - 1 || Math.random() < 0.45);
-      if (shouldBrute) {
-        waves[w].push('brute');
-        brutesLeft--;
-      } else if (p < nonBrutes.length) {
-        waves[w].push(nonBrutes[p++]);
-      } else if (brutesLeft > 0) {
-        waves[w].push('brute');
-        brutesLeft--;
-      } else {
-        waves[w].push('walker');
-      }
-    }
-  }
-  return waves;
-}
 
 export function dailyWildAnimals(day) {
   const list = [];
-  // Larger animals grow warier as the nights drag on, so they show up less
-  // often — each sighting is worth protecting.
   const firstChance = clamp(1.02 - (day - 1) * 0.065, 0.45, 1);
   if (Math.random() > firstChance) return list;
 
@@ -339,6 +577,5 @@ export function dailyWildAnimals(day) {
 }
 
 export function rollReward() {
-  // Weighted slightly against repeats of the same id across a run via game-side filter.
   return REWARDS[Math.floor(Math.random() * REWARDS.length)];
 }

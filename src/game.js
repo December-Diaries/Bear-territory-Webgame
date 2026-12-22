@@ -1,15 +1,20 @@
 import * as THREE from 'three';
 import {
   MAX_DAYS, MAX_TRUST, ANIMALS, ALLY_NAMES, REWARDS, TERRITORY_RADIUS,
-  dailyWildAnimals,
+  dailyWildAnimals, FORMS, DEFAULT_FORMS, DNA_DROP_INFO, FACTIONS,
+  HARPOON_FIRST_DAY, HARPOON_SECOND_DAY, DUSK_DURATION, MAX_FACTION_ROSTER,
+  ALLY_EVOLVE_TRUST, MAX_XP, HUNTER_FAT_MAX, zombieTypePool,
 } from './config.js';
-import { clamp, damp, rand, randInt, dist2D, TAU } from './utils.js';
+import { clamp, damp, dampAngle, easeOutCubic, rand, randInt, dist2D, TAU, weighted } from './utils.js';
 import { World } from './world.js';
 import { FX } from './fx.js';
 import { AudioEngine } from './audio.js';
 import { Input } from './input.js';
 import { Player } from './bear.js';
-import { Zombie, WildAnimal, Ally, Rabbit, Bird, WaveManager } from './entities.js';
+import {
+  Zombie, Hunter, WildAnimal, Ally, Rabbit, Bird, NightDirector,
+  Projectile, BambooWall, DnaPickup,
+} from './entities.js';
 import { UI } from './ui.js';
 
 const DAY_TITLES = [
@@ -61,21 +66,34 @@ export class Game {
     this.dawnTimer = 0;
     this.pendingNight = 0;
     this.phaseLabel = 'Dusk';
-    this.waveManager = null;
+    this.nightDirector = null;
+    this.pendingNextDay = 1;
+    this.lastSurvivorNotes = [];
 
-    this.zombies = [];
+    this.unlockedForms = [...DEFAULT_FORMS];
+    this.selectedForms = [...DEFAULT_FORMS];
+
+    this.enemies = [];
     this.wildAnimals = [];
     this.allies = [];
     this.rabbits = [];
     this.birds = [];
+    this.projectiles = [];
+    this.bambooWalls = [];
+    this.bambooZones = [];
+    this.pickups = [];
+
+    this.factions = this._makeFactions();
+    this.nextFactionId = 1;
 
     this.roster = [];
     this.allyBuff = 0;
+    this.allyMode = 'aggression';
     this.allyNameIndex = 0;
     this.nextRosterId = 1;
     this.rewardsTaken = [];
     this.pendingReward = null;
-    this.stats = { kills: 0, saved: 0, days: 0 };
+    this.stats = { kills: 0, zombiesKilled: 0, huntersKilled: 0, saved: 0, days: 0, combos: 0, dna: 0 };
 
     // ---- camera
     this.cameraYaw = 0;
@@ -88,7 +106,18 @@ export class Game {
     this.muted = false;
     this.time = 0;
     this.groanTimer = 3;
+    this.hunterTimer = 5;
+    this._harpoonToastAt = -999;
     this.ignoreNextUnlock = false;
+
+    // boss cutscene / cinematic camera
+    this.activeBoss = null;
+    this.cutscene = null;
+    this.cameraReturn = 0;
+    this.heartbeatTimer = 0.3;
+    this._desiredCam = new THREE.Vector3();
+    this._focusVec = new THREE.Vector3();
+    this._camAngleVec = new THREE.Vector3();
 
     // title screen preview
     this.player.group.position.set(0, 0, 1.4);
@@ -99,6 +128,17 @@ export class Game {
     this.updateCamera(0, 'title', true);
 
     window.addEventListener('resize', () => this.onResize());
+  }
+
+  _makeFactions() {
+    const make = (id) => ({
+      id,
+      roster: [],
+      harpoonUnlocked: false,
+      harpoonLockUntil: 0,
+      survivorsLastNight: 0,
+    });
+    return { zombie: make('zombie'), hunter: make('hunter') };
   }
 
   start() {
@@ -128,10 +168,20 @@ export class Game {
     this.continueAfterReward();
   }
 
+  uiClickLoadoutConfirm(forms) {
+    this.audio.init();
+    this.audio.click();
+    this.confirmLoadout(forms);
+  }
+
   uiClickRestart() {
     this.audio.init();
     this.audio.click();
     this.startRun();
+  }
+
+  uiClickMenu() {
+    this.returnToMenu();
   }
 
   toggleMute() {
@@ -139,6 +189,27 @@ export class Game {
     this.muted = !this.muted;
     this.audio.setMuted(this.muted);
     this.ui.setMuted(this.muted);
+  }
+
+  setAllyMode(mode) {
+    if (!['aggression', 'group', 'flee'].includes(mode) || this.allyMode === mode) return;
+    this.allyMode = mode;
+    this.audio.init();
+    this.audio.click();
+    const text = mode === 'aggression'
+      ? 'Allies: Aggression — hunt nearby enemies.'
+      : mode === 'group'
+        ? 'Allies: Group — stay close to you and guard.'
+        : 'Allies: Flee — pull back from nearby enemies.';
+    this.ui.toast(text, mode === 'flee' ? 'info' : 'good', 2.2);
+    for (const a of this.allies) {
+      if (!a.alive) continue;
+      const p = a.group.position;
+      this.fx.ring({ x: p.x, z: p.z }, {
+        color: mode === 'group' ? 0x8ed081 : mode === 'flee' ? 0x8fd3ef : 0xffdf8a,
+        from: 0.25, to: 1.6, duration: 0.35, opacity: 0.55,
+      });
+    }
   }
 
   onPauseKey() {
@@ -164,7 +235,7 @@ export class Game {
   }
 
   pause() {
-    if (this.state !== 'playing') return;
+    if (this.state !== 'playing' || this.cutscene) return;
     this.state = 'paused';
     this.input.enabled = false;
     this.releasePointer();
@@ -183,48 +254,110 @@ export class Game {
     this.input.requestLock();
   }
 
+  returnToMenu() {
+    this.audio.init();
+    this.audio.click();
+    this.state = 'title';
+    this.dayEnding = false;
+    this.pendingNight = 0;
+    this.cutscene = null;
+    this.activeBoss = null;
+    this.cameraReturn = 0;
+    this.ui.hideCutscene();
+    this.ui.hideBossBar();
+    this.audio.duckMusic(1);
+    this.input.enabled = false;
+    this.releasePointer();
+    this.input.endFrame();
+    this.ui.updateChannelPrompt(null, this.player);
+    this.clearWorldEntities();
+    this.fx.reset();
+    this.ui.resetRunUi();
+    this.ui.hideAllOverlays();
+    this.ui.showHud(false);
+
+    this.player.reset();
+    this.player.group.position.set(0, 0, 1.4);
+    this.player.facing = 0.35;
+    this.player.group.rotation.y = this.player.facing;
+    this.world.setPalette('dusk', true);
+
+    this.cameraYaw = 0;
+    this.cameraPitch = 0.42;
+    this.cameraDist = 9.6;
+    this.titleYaw = 0.45;
+    this.cinematicYaw = 0;
+    this.cameraTarget.set(0, 1.35, 1.5);
+    this.ui.showStart();
+    this.updateCamera(0, 'title', true);
+  }
+
   // ======================================================================
   // Run / day lifecycle
   // ======================================================================
 
   clearWorldEntities() {
-    for (const z of this.zombies) z.dispose();
+    for (const e of this.enemies) e.dispose();
     for (const w of this.wildAnimals) w.dispose();
     for (const a of this.allies) a.dispose();
     for (const r of this.rabbits) r.dispose();
     for (const b of this.birds) b.dispose();
-    this.zombies = [];
+    for (const p of this.projectiles) p.dispose();
+    for (const w of this.bambooWalls) w.dispose();
+    for (const p of this.pickups) p.dispose();
+    this.enemies = [];
     this.wildAnimals = [];
     this.allies = [];
     this.rabbits = [];
     this.birds = [];
+    this.projectiles = [];
+    this.bambooWalls = [];
+    this.bambooZones = [];
+    this.pickups = [];
   }
 
   startRun() {
     this.audio.init();
     this.audio.startAmbient();
+    this.audio.startMusic();
     this.ui.resetRunUi();
     this.ui.hideAllOverlays();
-    this.ui.showHud(true);
     this.fx.reset();
     this.clearWorldEntities();
 
     this.day = 1;
     this.maxDays = MAX_DAYS;
+    this.unlockedForms = [...DEFAULT_FORMS];
+    this.selectedForms = [...DEFAULT_FORMS];
+    this.factions = this._makeFactions();
+    this.nextFactionId = 1;
     this.roster = [];
     this.allyBuff = 0;
+    this.allyMode = 'aggression';
     this.allyNameIndex = 0;
     this.nextRosterId = 1;
     this.rewardsTaken = [];
     this.pendingReward = null;
-    this.stats = { kills: 0, saved: 0, days: 0 };
+    this.lastSurvivorNotes = [];
+    this.stats = { kills: 0, zombiesKilled: 0, huntersKilled: 0, saved: 0, days: 0, combos: 0, dna: 0 };
     this.dayEnding = false;
     this.dawnTimer = 0;
-    this.waveManager = null;
+    this.pendingNight = 0;
+    this.nightDirector = null;
     this.groanTimer = 3;
+    this.hunterTimer = 5;
+    this._harpoonToastAt = -999;
+    this.activeBoss = null;
+    this.cutscene = null;
+    this.cameraReturn = 0;
+    this.heartbeatTimer = 0.3;
+    this.ui.hideCutscene();
+    this.ui.hideBossBar();
+    this.audio.duckMusic(1);
 
     this.player.reset();
     this.player.hp = this.player.maxHp;
+    this.player.setActiveForms(this.selectedForms);
 
     this.cameraYaw = 0;
     this.cameraPitch = 0.42;
@@ -232,26 +365,63 @@ export class Game {
     this.cameraTarget.set(this.player.group.position.x, 1.35, this.player.group.position.z);
 
     this.ignoreNextUnlock = false;
+    this.input.enabled = false;
+    this.state = 'loadout';
+    this.ui.setMuted(this.muted);
+    this.ui.showHud(false);
+    this.showLoadoutFor(1);
+    this.updateCamera(0, 'follow', true);
+  }
+
+  showLoadoutFor(day) {
+    this.pendingNextDay = day;
+    this.state = 'loadout';
+    this.input.enabled = false;
+    this.releasePointer();
+    this.ui.updateChannelPrompt(null, this.player);
+    this.ui.showHud(false);
+    this.ui.hideAllOverlays();
+    this.ui.showLoadout(day, this);
+    this.cinematicYaw = this.cameraYaw;
+  }
+
+  confirmLoadout(forms) {
+    if (this.state !== 'loadout') return;
+    const unique = [];
+    for (const id of forms || []) {
+      if (this.unlockedForms.includes(id) && FORMS[id] && !unique.includes(id)) unique.push(id);
+    }
+    if (unique.length !== 3) return;
+    this.selectedForms = unique;
+    this.player.setActiveForms(unique);
+    this.ui.setActiveForms(unique);
+    this.ui.hideAllOverlays();
+    this.ui.showHud(true);
+    this.audio.init();
+    this.audio.startAmbient();
     this.input.enabled = true;
+    this.ignoreNextUnlock = false;
     this.input.requestLock();
     this.state = 'playing';
-    this.ui.setMuted(this.muted);
-
-    this.startDay(1);
-    this.updateCamera(0, 'follow', true);
+    this.startDay(this.pendingNextDay || 1);
   }
 
   startDay(day) {
     this.day = day;
     this.dayEnding = false;
     this.dawnTimer = 0;
-    this.pendingNight = 1.0;
+    this.pendingNight = DUSK_DURATION;
     this.phaseLabel = 'Dusk';
-    this.waveManager = new WaveManager(this, day);
+    this.cutscene = null;
+    this.activeBoss = null;
+    this.cameraReturn = 0;
+    this.heartbeatTimer = 0.3;
+    this.ui.hideCutscene();
+    this.ui.hideBossBar();
+    this.audio.duckMusic(1);
+    this.nightDirector = new NightDirector(this, day);
     this.world.setPalette('dusk', true);
 
-    // clear yesterday's allies, ambient life and any leftovers before spawning
-    // the new day's cast
     this.clearWorldEntities();
 
     // prep roster
@@ -259,6 +429,11 @@ export class Game {
       entry.downedToday = false;
       entry.entity = null;
       entry.spawnedToday = false;
+    }
+
+    // reset faction harpoon locks & last night's survivor counters
+    for (const id of ['zombie', 'hunter']) {
+      this.factions[id].harpoonLockUntil = 0;
     }
 
     const pp = this.player.group.position;
@@ -307,15 +482,42 @@ export class Game {
       this.birds.push(new Bird(this, Math.cos(a) * r, Math.sin(a) * r));
     }
 
+    this.player.prepareForNight();
+    this.groanTimer = rand(2.5, 4);
+    this.hunterTimer = rand(4, 7);
+    this._harpoonToastAt = -999;
+
     this.ui.hideBanner();
     this.ui.banner(
       `Night ${day} of ${this.maxDays}`,
       DAY_TITLES[clamp(day - 1, 0, DAY_TITLES.length - 1)],
-      'The infected are gathering at the edge of your territory.',
-      3.0,
+      'Survive until dawn — the infected and the hunters both want this territory.',
+      3.2,
     );
     this.audio.dayStart();
+    this._updateFactionDoctrines(day);
     this.updateCamera(0, 'follow', true);
+  }
+
+  _updateFactionDoctrines(day) {
+    const newly = [];
+    const locked = ['zombie', 'hunter'].filter((id) => !this.factions[id].harpoonUnlocked);
+    if (day >= HARPOON_SECOND_DAY) {
+      for (const id of locked) {
+        this.factions[id].harpoonUnlocked = true;
+        newly.push(id);
+      }
+    } else if (day >= HARPOON_FIRST_DAY && locked.length === 2) {
+      const chosen = Math.random() < 0.5 ? 'zombie' : 'hunter';
+      this.factions[chosen].harpoonUnlocked = true;
+      newly.push(chosen);
+    }
+    for (const id of newly) {
+      const msg = id === 'hunter'
+        ? 'The hunters have rigged harpoons — they can reel you back into range!'
+        : 'The infected have grown bone harpoons — they can drag you toward the horde!';
+      this.ui.toast(msg, 'danger', 5.0);
+    }
   }
 
   _findOpenSpot(minR, maxR, minFromPlayer = 5) {
@@ -360,45 +562,89 @@ export class Game {
   // Spawning & entity events
   // ======================================================================
 
-  spawnZombie(type) {
+  spawnEnemyAt(faction, type, x, z, opts = {}) {
+    const EnemyClass = faction === 'hunter' ? Hunter : Zombie;
+    const enemy = new EnemyClass(this, type, x, z, { day: this.day, ...opts });
+    this.enemies.push(enemy);
+    if (enemy.isBoss) this.activeBoss = enemy;
+    const isHunter = faction === 'hunter';
+    const c1 = isHunter ? 0xffc06a : 0x8fbf6a;
+    const c2 = isHunter ? 0xd98a55 : 0x7a4a8f;
+    this.fx.burst(
+      { x, y: 1.0, z },
+      { count: 10, color: c1, color2: c2, speed: 2.8, life: 0.6, size: 0.3, gravity: 0.5, up: 0.9, radius: 0.5 },
+    );
+    this.fx.ring({ x, y: 0, z }, { color: isHunter ? 0xffb45a : 0x88aa66, from: 0.3, to: 1.9, duration: 0.5, opacity: 0.45 });
+    return enemy;
+  }
+
+  spawnEnemy(faction, type, opts = {}) {
     const pp = this.player.group.position;
     let bestX = 0;
     let bestZ = 0;
     let bestD = -1;
     for (let k = 0; k < 8; k++) {
       const a = Math.random() * TAU;
-      const r = rand(31.5, 34.2);
+      const r = rand(29.6, 30.8);
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;
       const d = dist2D(x, z, pp.x, pp.z);
       if (d > bestD) { bestD = d; bestX = x; bestZ = z; }
       if (d > 21) break;
     }
-    const zombie = new Zombie(this, type, bestX, bestZ, { day: this.day });
-    this.zombies.push(zombie);
-    this.fx.burst(
-      { x: bestX, y: 1.0, z: bestZ },
-      { count: 10, color: 0x8fbf6a, color2: 0x7a4a8f, speed: 2.8, life: 0.6, size: 0.3, gravity: 0.5, up: 0.9, radius: 0.5 },
-    );
-    this.fx.ring({ x: bestX, y: 0, z: bestZ }, { color: 0x88aa66, from: 0.3, to: 1.9, duration: 0.5, opacity: 0.45 });
+    return this.spawnEnemyAt(faction, type, bestX, bestZ, opts);
   }
 
-  onWaveStarted(index, total) {
-    if (index > 0) {
-      const last = index === total - 1;
-      this.ui.toast(
-        last ? 'Final wave incoming — hold the line!' : `Wave ${index + 1} of ${total} incoming`,
-        last ? 'danger' : 'info',
-        last ? 2.6 : 1.8,
-      );
-    }
+  spawnZombie(type, opts = {}) {
+    return this.spawnEnemy('zombie', type, opts);
   }
 
-  onZombieKilled(zombie) {
+  onEnemyKilled(enemy) {
     this.stats.kills++;
-    if (zombie.isConverted) {
-      // laid to rest; subtle feedback handled by FX
+    if (enemy.faction === 'hunter') this.stats.huntersKilled++;
+    else this.stats.zombiesKilled++;
+    if (enemy.isBoss) this.onBossDefeated(enemy);
+
+    if (enemy.dna) {
+      const info = DNA_DROP_INFO[enemy.dna];
+      if (info && !this.unlockedForms.includes(info.formId)) {
+        const already = this.pickups.some((p) => p.alive && p.dna === enemy.dna);
+        if (!already) {
+          const p = enemy.group.position;
+          this.pickups.push(new DnaPickup(this, enemy.dna, p.x, p.z));
+          this.fx.flashLight({ x: p.x, z: p.z }, info.color, 10, 0.5);
+          this.ui.toast(`A ${info.name} sample dropped — walk over to collect it!`, 'gold', 4.2);
+        }
+      }
     }
+  }
+
+  collectDna(pickup) {
+    if (!pickup.alive) return;
+    pickup.alive = false;
+    const info = DNA_DROP_INFO[pickup.dna];
+    if (!info) return;
+    if (this.unlockedForms.includes(info.formId)) {
+      this.player.healQuiet(12);
+      this.ui.toast(`${info.name} already studied — vitality restored.`, 'info', 2.4);
+      return;
+    }
+    const form = FORMS[info.formId];
+    this.unlockedForms.push(info.formId);
+    this.stats.dna = (this.stats.dna || 0) + 1;
+    const p = { x: pickup.x, z: pickup.z };
+    this.fx.ring(p, { color: info.color, from: 0.4, to: 4.4, duration: 0.7, opacity: 0.95 });
+    this.fx.ring(p, { color: form.glow, from: 0.2, to: 2.6, duration: 0.5, opacity: 0.8 });
+    this.fx.burst(
+      { x: p.x, y: 1.2, z: p.z },
+      { count: 34, color: info.color, color2: form.glow, speed: 5.2, life: 1.0, size: 0.32, gravity: 0.4, up: 1.8, radius: 0.7 },
+    );
+    this.fx.flashLight(p, form.glow, 12, 0.6);
+    this.fx.shake(0.3);
+    this.audio.unlock();
+    this.player.healQuiet(15);
+    this.ui.toast(`${info.name} recovered — ${form.name} form unlocked! Pick it in the next loadout.`, 'gold', 5.2);
+    this.ui.banner('DNA recovered', `${form.name} unlocked`, `${form.title} — choose ${form.name} at the next night's loadout.`, 3.2);
   }
 
   onAllyDowned(ally) {
@@ -442,11 +688,8 @@ export class Game {
     animal.targetable = false;
     const idx = this.wildAnimals.indexOf(animal);
     if (idx >= 0) this.wildAnimals.splice(idx, 1);
-
-    // dispose the healthy model, then raise the infected one
     animal.dispose();
-    const zombie = new Zombie(this, def.zombieType, x, z, { day: this.day, fromAnimal: true });
-    this.zombies.push(zombie);
+    this.spawnEnemyAt('zombie', def.zombieType, x, z, { fromAnimal: true });
 
     this.fx.ring({ x, z }, { color: 0xcf6dff, from: 0.4, to: 3.4, duration: 0.6, opacity: 0.85 });
     this.fx.burst(
@@ -459,6 +702,40 @@ export class Game {
     this.ui.toast(`A ${def.name.toLowerCase()} has turned — it fights for the horde now!`, 'danger', 4.2);
   }
 
+  poachAnimal(animal, hunter) {
+    if (!animal.alive || animal.saved) return;
+    const x = animal.x;
+    const z = animal.z;
+    const def = animal.def;
+    animal.alive = false;
+    animal.targetable = false;
+    const idx = this.wildAnimals.indexOf(animal);
+    if (idx >= 0) this.wildAnimals.splice(idx, 1);
+    animal.dispose();
+
+    let fatNow = 0;
+    if (hunter && hunter.alive && hunter.faction === 'hunter') {
+      hunter.fat = Math.min(HUNTER_FAT_MAX, (hunter.fat || 0) + 1);
+      fatNow = hunter.fat;
+    }
+
+    this.fx.ring({ x, z }, { color: 0xff9a5a, from: 0.4, to: 3.0, duration: 0.55, opacity: 0.85 });
+    this.fx.burst(
+      { x, y: 1.0, z },
+      { count: 22, color: 0xff9a5a, color2: 0xffe0b0, speed: 4.2, life: 0.75, size: 0.3, gravity: -2, up: 1.2, radius: 0.55 },
+    );
+    this.fx.flashLight({ x, z }, 0xff9a5a, 7, 0.4);
+    this.fx.shake(0.2);
+    this.audio.hit();
+    const who = hunter && hunter.name ? `A ${hunter.name}` : 'A hunter';
+    const prey = def.name.toLowerCase();
+    const article = /^[aeiou]/.test(prey) ? 'an' : 'a';
+    const fatNote = fatNow > 0
+      ? `${who} poached ${article} ${prey} and will return well-fed tomorrow.`
+      : `${who} poached ${article} ${prey}!`;
+    this.ui.toast(fatNote, 'danger', 3.8);
+  }
+
   infectRabbit(rabbit) {
     if (!rabbit.alive) return;
     const x = rabbit.x;
@@ -469,8 +746,7 @@ export class Game {
     if (idx >= 0) this.rabbits.splice(idx, 1);
     rabbit.dispose();
 
-    const zombie = new Zombie(this, 'z_rabbit', x, z, { day: this.day, fromAnimal: true });
-    this.zombies.push(zombie);
+    this.spawnEnemyAt('zombie', 'z_rabbit', x, z, { fromAnimal: true });
     this.fx.burst(
       { x, y: 0.5, z },
       { count: 14, color: 0xcf6dff, color2: 0xff8a6a, speed: 3.4, life: 0.6, size: 0.26, gravity: -1, up: 1.0, radius: 0.3 },
@@ -519,10 +795,292 @@ export class Game {
     const count = Math.max(1, this.allies.length);
     const a = (i / count) * TAU + Math.PI * 0.5;
     const p = this.player.group.position;
+    const radius = this.allyMode === 'group' ? 2.6 : this.allyMode === 'flee' ? 4.0 : 3.4;
     return {
-      x: clamp(p.x + Math.cos(a) * 3.4, -TERRITORY_RADIUS + 1, TERRITORY_RADIUS - 1),
-      z: clamp(p.z + Math.sin(a) * 3.4, -TERRITORY_RADIUS + 1, TERRITORY_RADIUS - 1),
+      x: clamp(p.x + Math.cos(a) * radius, -TERRITORY_RADIUS + 1, TERRITORY_RADIUS - 1),
+      z: clamp(p.z + Math.sin(a) * radius, -TERRITORY_RADIUS + 1, TERRITORY_RADIUS - 1),
     };
+  }
+
+  // ======================================================================
+  // Zombie Boss: The Harebinder
+  // ======================================================================
+
+  spawnBoss(type) {
+    const pp = this.player.group.position;
+    let bestX = 0;
+    let bestZ = 0;
+    let bestD = -1;
+    for (let k = 0; k < 12; k++) {
+      const a = Math.random() * TAU;
+      const r = rand(23, 27);
+      const x = Math.cos(a) * r;
+      const z = Math.sin(a) * r;
+      const d = dist2D(x, z, pp.x, pp.z);
+      if (d > bestD) { bestD = d; bestX = x; bestZ = z; }
+      if (d > 19) break;
+    }
+    const boss = this.spawnEnemyAt('zombie', type, bestX, bestZ, { day: this.day });
+    this.startBossCutscene(boss);
+    return boss;
+  }
+
+  startBossCutscene(boss) {
+    if (!boss || this.cutscene) return;
+    const p = boss.group.position;
+    const pp = this.player.group.position;
+    const toPlayer = Math.atan2(pp.x - p.x, pp.z - p.z);
+    const angle = (Math.abs(pp.x - p.x) + Math.abs(pp.z - p.z) < 0.5)
+      ? Math.random() * TAU
+      : toPlayer + 0.4;
+
+    this.cutscene = {
+      t: 0,
+      dur: 4.1,
+      boss,
+      angle,
+      shrieked: false,
+      converted: 0,
+      camStart: this.camera.position.clone(),
+      focus: new THREE.Vector3(p.x, (boss.height || 4) * 0.58, p.z),
+    };
+    this.activeBoss = boss;
+    boss.attackTimer = 2.5;
+    boss.yaw = Math.atan2(pp.x - p.x, pp.z - p.z);
+    boss.group.rotation.y = boss.yaw;
+    this.input.enabled = false;
+    this.input.endFrame();
+    this.ui.updateChannelPrompt(null, this.player);
+    this.ui.showCutscene({
+      kicker: `Night ${this.day} · Zombie Boss`,
+      title: boss.def.bossName || 'The Harebinder',
+      sub: boss.def.bossTitle || 'Shepherd of the Warren',
+    });
+    this.audio.bossEntry();
+    this.audio.duckMusic(0.22);
+    this.fx.shake(0.25);
+    const height = boss.height || 4;
+    this.fx.burst(
+      { x: p.x, y: height * 0.4, z: p.z },
+      { count: 28, color: 0xa8ff6b, color2: 0xcf6dff, speed: 4.5, life: 0.9, size: 0.34, gravity: 0.4, up: 1.4, radius: 1.2 },
+    );
+  }
+
+  updateBossCutscene(dt) {
+    const c = this.cutscene;
+    if (!c) return;
+    c.t += dt;
+    const boss = c.boss;
+    const g = this;
+    const p = boss.group.position;
+    const height = boss.height || 4;
+    const time = this.time;
+
+    this.world.update(dt, time);
+    this.fx.update(dt, time);
+
+    // Dramatic rise from the ground.
+    if (boss.spawnT < 1) {
+      boss.spawnT = Math.min(1, boss.spawnT + dt / 0.8);
+      boss.group.scale.setScalar(0.3 + 0.7 * easeOutCubic(boss.spawnT));
+    }
+    if (boss.attackAnim > 0) boss.attackAnim = Math.max(0, boss.attackAnim - dt);
+
+    // Hero orbit around the boss, low, close, and slowly pushing in.
+    const intro = easeOutCubic(clamp(c.t / 0.95, 0, 1));
+    const drift = clamp(c.t / c.dur, 0, 1);
+    const angle = c.angle + drift * 0.24;
+    const pitch = 0.13;
+    const dist = 7.4 - 1.1 * easeOutCubic(drift);
+    const focusY = Math.max(2.1, height * 0.54);
+    const targetX = p.x + Math.sin(angle) * Math.cos(pitch) * dist;
+    const targetY = focusY + Math.sin(pitch) * dist;
+    const targetZ = p.z + Math.cos(angle) * Math.cos(pitch) * dist;
+    this._desiredCam.set(targetX, Math.max(1.3, targetY), targetZ);
+    this.camera.position.lerpVectors(c.camStart, this._desiredCam, intro);
+    c.focus.x = damp(c.focus.x, p.x, 8, dt);
+    c.focus.y = damp(c.focus.y, focusY, 8, dt);
+    c.focus.z = damp(c.focus.z, p.z, 8, dt);
+    this.camera.lookAt(c.focus);
+    this.fx.applyShake(this.camera);
+
+    // Boss turns to face the camera for the reveal.
+    const camYaw = Math.atan2(this.camera.position.x - p.x, this.camera.position.z - p.z);
+    boss.yaw = dampAngle(boss.yaw, camYaw, 5, dt);
+    boss.group.rotation.y = boss.yaw;
+
+    const attackP = boss.attackAnim > 0 ? 1 - boss.attackAnim / boss.attackAnimDur : -1;
+    boss.model.update(dt, time, { moving: false, attackP });
+
+    // First shriek mid-cutscene converts every rabbit in the field.
+    if (!c.shrieked && c.t >= 1.7) {
+      c.shrieked = true;
+      c.converted = boss.performWarrenShriek(this, { fromCutscene: true });
+    }
+
+    if (c.t >= c.dur) {
+      const converted = c.converted || 0;
+      this.ui.hideCutscene();
+      this.cutscene = null;
+      this.cameraReturn = 0.9;
+      this.input.enabled = true;
+      this.input.endFrame();
+      this.audio.duckMusic(1);
+      const extra = converted > 0
+        ? ` ${converted} rabbit${converted === 1 ? '' : 's'} now serve the horde.`
+        : '';
+      this.ui.toast(
+        `${boss.def.bossName || 'The Harebinder'} has entered the territory!${extra}`,
+        'danger',
+        4.4,
+      );
+    } else {
+      this.input.endFrame();
+    }
+  }
+
+  convertAllRabbits(boss) {
+    let count = 0;
+    for (const r of [...this.rabbits]) {
+      if (!r.alive) continue;
+      const x = r.x;
+      const z = r.z;
+      r.alive = false;
+      r.targetable = false;
+      const idx = this.rabbits.indexOf(r);
+      if (idx >= 0) this.rabbits.splice(idx, 1);
+      r.dispose();
+      this.spawnEnemyAt('zombie', 'z_rabbit', x, z, { fromAnimal: true });
+      this.fx.ring({ x, z }, { color: 0xcf6dff, from: 0.25, to: 1.9, duration: 0.5, opacity: 0.85 });
+      this.fx.burst(
+        { x, y: 0.5, z },
+        { count: 16, color: 0xcf6dff, color2: 0xa8ff6b, speed: 4.2, life: 0.7, size: 0.28, gravity: -1.2, up: 1.2, radius: 0.3 },
+      );
+      this.fx.flashLight({ x, z }, 0xcf6dff, 4, 0.3);
+      count++;
+    }
+    if (count > 0) this.audio.infect();
+    return count;
+  }
+
+  onBossDefeated(boss) {
+    const p = boss.group.position;
+    this.fx.ring({ x: p.x, z: p.z }, { color: 0xa8ff6b, from: 0.7, to: 10.5, duration: 0.9, opacity: 0.9 });
+    this.fx.ring({ x: p.x, z: p.z }, { color: 0xcf6dff, from: 0.4, to: 7.2, duration: 0.7, opacity: 0.8 });
+    this.fx.burst(
+      { x: p.x, y: 2.0, z: p.z },
+      { count: 64, color: 0xa8ff6b, color2: 0xcf6dff, speed: 10, speedMin: 1.5, life: 1.2, size: 0.46, gravity: -1.0, up: 2.2, radius: 1.2 },
+    );
+    this.fx.flashLight(p, 0x9cff72, 18, 0.8);
+    this.fx.shake(0.85);
+    this.audio.bossDown();
+    this.player.healQuiet(15);
+    this.stats.bosses = (this.stats.bosses || 0) + 1;
+    this.activeBoss = null;
+    this.ui.hideBossBar();
+    this.ui.toast('The Harebinder is slain — the warren falls silent. (+15 vitality)', 'gold', 4.4);
+    this.ui.banner('Zombie Boss slain', 'The Harebinder falls', 'The infected lose their shepherd.', 2.8);
+  }
+
+  // ======================================================================
+  // Faction identity: zombie surges, hunter squad signals
+  // ======================================================================
+
+  spawnFactionSignal(angle, faction) {
+    const r = 28.5;
+    const x = Math.cos(angle) * r;
+    const z = Math.sin(angle) * r;
+    const color = faction === 'hunter' ? 0xffc06a : 0xa8ff6b;
+    this.fx.ring({ x, z }, { color, from: 0.5, to: 4.6, duration: 1.0, opacity: 0.7 });
+    this.fx.ring({ x, z }, { color, from: 0.3, to: 2.3, duration: 0.65, opacity: 0.85 });
+    this.fx.burst(
+      { x, y: 0.4, z },
+      { count: 24, color, color2: 0xffffff, speed: 1.2, speedMin: 0.2, life: 1.6, size: 0.36, gravity: 0.35, up: 5.5, radius: 1.2, drag: 0.4 },
+    );
+    this.fx.flashLight({ x, z }, color, 7, 0.6);
+  }
+
+  triggerZombieSurge() {
+    const fac = this.factions.zombie;
+    fac.surgeUntil = this.time + 5.5;
+    const angle = Math.random() * TAU;
+    this.spawnFactionSignal(angle, 'zombie');
+    const count = 2 + (this.day >= 5 ? 1 : 0);
+    const director = this.nightDirector;
+    for (let i = 0; i < count; i++) {
+      const cap = (director ? director.maxActive() : 8) + 4;
+      if (this.enemies.reduce((n, e) => n + (e.alive ? 1 : 0), 0) >= cap) break;
+      const type = weighted(zombieTypePool(this.day));
+      const a = angle + rand(-0.32, 0.32);
+      const r = rand(28.8, 30.4);
+      this.spawnEnemyAt('zombie', type, Math.cos(a) * r, Math.sin(a) * r, { day: this.day });
+    }
+    for (const e of this.enemies) {
+      if (e.alive && e.faction === 'zombie') {
+        this.fx.ring({ x: e.x, z: e.z }, { color: 0xa8ff6b, from: 0.3, to: 1.8, duration: 0.5, opacity: 0.55 });
+      }
+    }
+    this.fx.shake(0.28);
+    this.audio.zombieHowl();
+    this.ui.toast('The infected surge from the treeline!', 'danger', 2.8);
+  }
+
+  // ======================================================================
+  // Bamboo grove helpers
+  // ======================================================================
+
+  createBambooRing(x, z, radius, count, { hp = 55, duration = 7.5, color = 0xa8e08a } = {}) {
+    const start = Math.random() * TAU;
+    for (let i = 0; i < count; i++) {
+      const a = start + (i / count) * TAU;
+      let wx = x + Math.cos(a) * radius;
+      let wz = z + Math.sin(a) * radius;
+      const r = Math.hypot(wx, wz);
+      if (r > TERRITORY_RADIUS + 0.8) {
+        wx *= (TERRITORY_RADIUS + 0.8) / r;
+        wz *= (TERRITORY_RADIUS + 0.8) / r;
+      }
+      const wall = new BambooWall(this, wx, wz, { hp, duration });
+      this.bambooWalls.push(wall);
+    }
+    this.fx.ring({ x, z }, { color, from: Math.max(0.4, radius * 0.85), to: radius + 0.5, duration: 0.45, opacity: 0.55 });
+  }
+
+  createBambooGrove(x, z, radius, {
+    wallCount = 14,
+    wallHp = 55,
+    wallDuration = 7.5,
+    healRate = 4.2,
+    healDuration = 4.2,
+    color = 0xa8e08a,
+  } = {}) {
+    this.createBambooRing(x, z, radius, wallCount, { hp: wallHp, duration: wallDuration, color });
+    this.addBambooZone(x, z, radius + 0.35, healDuration, healRate);
+  }
+
+  addBambooZone(x, z, radius, duration, healRate = 4.2) {
+    this.bambooZones.push({
+      x,
+      z,
+      radius,
+      duration,
+      lifetime: duration,
+      healRate,
+      tickTimer: 0,
+      pulseTimer: 0,
+      color: 0xa8e08a,
+    });
+  }
+
+  reinforceBambooWalls(hpMult = 1.4, lifeBonus = 2.0) {
+    for (const w of this.bambooWalls) {
+      if (!w.alive) continue;
+      w.maxHp = Math.round(w.maxHp * hpMult);
+      w.hp = Math.max(w.hp, Math.round(w.maxHp * 0.85));
+      w.lifetime += lifeBonus;
+      w.maxLifetime += lifeBonus;
+      this.fx.sparkle({ x: w.x, y: 1.2, z: w.z }, 0xffd27a, 3);
+    }
   }
 
   // ======================================================================
@@ -532,12 +1090,66 @@ export class Game {
   finishDay() {
     if (this.dayEnding) return;
     this.dayEnding = true;
-    this.dawnTimer = 2.1;
+    this.dawnTimer = 2.3;
     this.phaseLabel = 'Dawn';
     this.pendingNight = 0;
     this.world.setPalette('dawn');
     this.ui.updateChannelPrompt(null, this.player);
+    this.ui.hideBossBar();
+    this.activeBoss = null;
+    this.audio.duckMusic(1);
     this.audio.dawn();
+
+    // collect any DNA samples still lying around before the dawn roll
+    for (const p of [...this.pickups]) {
+      if (p.alive) this.collectDna(p);
+    }
+
+    // surviving faction members fall back and return tomorrow with more XP
+    const survivorNotes = [];
+    for (const facId of ['zombie', 'hunter']) {
+      const faction = this.factions[facId];
+      const alive = this.enemies.filter((e) => e.alive && e.faction === facId && !e.retreatDone);
+      faction.survivorsLastNight = alive.length;
+
+      const survivors = alive.map((e) => ({
+        type: e.type,
+        xp: Math.min(MAX_XP, e.xp + 1),
+        harpoon: !!e.harpoon,
+        dna: e.dna || null,
+        fat: facId === 'hunter' ? Math.min(HUNTER_FAT_MAX, e.fat || 0) : 0,
+      }));
+      survivors.sort((a, b) => (
+        (Number(!!b.dna) - Number(!!a.dna))
+        || (Number(!!b.harpoon) - Number(!!a.harpoon))
+        || (b.xp - a.xp)
+        || (b.fat - a.fat)
+      ));
+      faction.roster = survivors.slice(0, MAX_FACTION_ROSTER).map((s) => ({
+        id: this.nextFactionId++,
+        ...s,
+      }));
+
+      for (const e of alive) {
+        e.retreating = true;
+        e.harpoonCast = null;
+      }
+      if (alive.length > 0) {
+        const noun = facId === 'zombie' ? 'infected' : 'hunter';
+        const kept = Math.min(alive.length, MAX_FACTION_ROSTER);
+        const wellFedCount = survivors.slice(0, MAX_FACTION_ROSTER).filter((s) => s.fat > 0).length;
+        survivorNotes.push(
+          `${alive.length} ${noun} survivor${alive.length === 1 ? '' : 's'} fell back — ${kept} return tomorrow with more experience.`
+          + (wellFedCount > 0
+            ? ` ${wellFedCount} ${wellFedCount === 1 ? 'is well-fed and returns fatter' : 'are well-fed and return fatter'}.`
+            : ''),
+        );
+      }
+    }
+    this.lastSurvivorNotes = survivorNotes;
+
+    // no lingering shots after dawn
+    for (const pr of this.projectiles) pr.alive = false;
 
     // a little recovery at first light
     this.player.heal(Math.max(1, Math.round(this.player.maxHp * 0.35)));
@@ -550,16 +1162,27 @@ export class Game {
     // allies that stayed on their feet grow closer to you
     for (const entry of this.roster) {
       if (entry.joinDay <= this.day && entry.entity && entry.entity.alive) {
+        const before = entry.trust;
         entry.trust = Math.min(MAX_TRUST, entry.trust + 1);
+        if (before < ALLY_EVOLVE_TRUST && entry.trust >= ALLY_EVOLVE_TRUST) {
+          this.ui.toast(
+            `${entry.name} has grown into a Guardian form — stronger, stranger and ready for tomorrow night!`,
+            'gold',
+            4.8,
+          );
+        }
       }
       entry.entity = null;
     }
 
+    const remaining = this.enemies.filter((e) => e.alive).length;
     this.ui.banner(
       'Dawn breaks',
-      'You held the night',
-      this.day >= this.maxDays ? 'Ten nights survived.' : `Night ${this.day} is survived.`,
-      2.0,
+      'You survived the night',
+      this.day >= this.maxDays
+        ? 'Ten nights survived.'
+        : `Night ${this.day} is survived — ${remaining} hostile${remaining === 1 ? '' : 's'} retreat into the dark.`,
+      2.2,
     );
   }
 
@@ -571,9 +1194,11 @@ export class Game {
       if (e.joinDay > this.day) {
         notes.push(`<b>${e.name} the ${def.name}</b> will join your defence tomorrow.`);
       } else {
-        notes.push(`<b>${e.name} the ${def.name}</b> stood beside you — trust ${'★'.repeat(e.trust)}.`);
+        const guardian = e.trust >= ALLY_EVOLVE_TRUST ? ' · <b>Guardian form</b>' : '';
+        notes.push(`<b>${e.name} the ${def.name}</b> stood beside you — trust ${'★'.repeat(e.trust)}${guardian}.`);
       }
     }
+    for (const line of this.lastSurvivorNotes) notes.push(line);
     if (notes.length === 0) {
       notes.push('No animals joined your cause yet — protect them tonight and they may stand with you.');
     }
@@ -595,14 +1220,15 @@ export class Game {
       this.ui.showHud(false);
       this.audio.victory();
       const totalTrust = this.roster.reduce((s, e) => s + e.trust, 0);
+      const unlockedCount = this.unlockedForms.length;
       this.ui.showVictory(
         [
           { label: 'Nights survived', value: this.day },
-          { label: 'Zombies banished', value: this.stats.kills },
+          { label: 'Enemies banished', value: this.stats.kills },
           { label: 'Animals saved', value: this.stats.saved },
           { label: 'Allies', value: this.roster.length },
           { label: 'Trust earned', value: totalTrust },
-          { label: 'Gifts received', value: this.rewardsTaken.length },
+          { label: 'Forms unlocked', value: unlockedCount },
         ],
         reward,
       );
@@ -615,7 +1241,7 @@ export class Game {
       this.ui.showReward({
         day: this.day,
         reward,
-        allyNotes: notes.slice(0, 5),
+        allyNotes: notes.slice(0, 8),
         isFinal: false,
       });
     }
@@ -625,22 +1251,22 @@ export class Game {
   continueAfterReward() {
     if (this.state !== 'reward') return;
     const next = this.day + 1;
-    this.state = 'playing';
     this.pendingReward = null;
-    this.ui.hideAllOverlays();
-    this.ui.showHud(true);
     this.audio.init();
     this.audio.click();
-    this.input.enabled = true;
-    this.ignoreNextUnlock = false;
-    this.input.requestLock();
-    this.startDay(next);
+    this.showLoadoutFor(next);
   }
 
   onPlayerDefeated() {
     if (this.state !== 'playing') return;
     this.state = 'defeat';
     this.dayEnding = false;
+    this.cutscene = null;
+    this.activeBoss = null;
+    this.cameraReturn = 0;
+    this.ui.hideCutscene();
+    this.ui.hideBossBar();
+    this.audio.duckMusic(1);
     this.input.enabled = false;
     this.releasePointer();
     this.ui.updateChannelPrompt(null, this.player);
@@ -650,10 +1276,10 @@ export class Game {
     this.ui.showDefeat(
       [
         { label: 'Nights endured', value: nights },
-        { label: 'Zombies banished', value: this.stats.kills },
+        { label: 'Enemies banished', value: this.stats.kills },
         { label: 'Animals saved', value: this.stats.saved },
       ],
-      `The infected swallowed the clearing on night ${this.day}. The forest remembers your stand.`,
+      `The infected and the hunters swallowed the clearing on night ${this.day}. The forest remembers your stand.`,
     );
     this.cinematicYaw = this.cameraYaw;
   }
@@ -683,7 +1309,6 @@ export class Game {
       camX = tX + Math.sin(yaw) * cosP * dist;
       camY = tY + Math.sin(pitch) * dist;
       camZ = tZ + Math.cos(yaw) * cosP * dist;
-      // look slightly to the left so the bear sits on the right side of the frame
       lookAtX = tX - Math.cos(yaw) * 2.5;
       lookAtY = tY + 0.15;
       lookAtZ = tZ + Math.sin(yaw) * 2.5;
@@ -727,7 +1352,14 @@ export class Game {
     camY = target.y + Math.sin(pitch) * dist;
     camZ = target.z + Math.cos(yaw) * cosP * dist;
     const minY = 0.9;
-    this.camera.position.set(camX, Math.max(minY, camY), camZ);
+    const finalY = Math.max(minY, camY);
+    if (this.cameraReturn > 0) {
+      this._desiredCam.set(camX, finalY, camZ);
+      this.camera.position.lerp(this._desiredCam, 1 - Math.exp(-5.2 * dt));
+      this.cameraReturn = Math.max(0, this.cameraReturn - dt);
+    } else {
+      this.camera.position.set(camX, finalY, camZ);
+    }
     this.fx.applyShake(this.camera);
     this.camera.lookAt(target.x, target.y, target.z);
   }
@@ -763,6 +1395,15 @@ export class Game {
         this.input.endFrame();
         return;
 
+      case 'loadout':
+        this.cinematicYaw += dt * 0.04;
+        this.player.updateIdle(dt, this.time);
+        this.world.update(dt, this.time);
+        this.fx.update(dt, this.time);
+        this.updateCamera(dt, 'cinematic');
+        this.input.endFrame();
+        return;
+
       case 'reward':
       case 'victory':
         this.cinematicYaw += dt * 0.08;
@@ -790,11 +1431,18 @@ export class Game {
   }
 
   updatePlaying(dt) {
+    if (this.cutscene) {
+      this.updateBossCutscene(dt);
+      return;
+    }
     const input = this.input;
     const player = this.player;
     const camera = this.camera;
 
     if (input.wasPressed('KeyM')) this.toggleMute();
+    if (input.wasPressed('KeyZ')) this.setAllyMode('aggression');
+    else if (input.wasPressed('KeyX')) this.setAllyMode('group');
+    else if (input.wasPressed('KeyC')) this.setAllyMode('flee');
 
     // camera look
     const look = input.consumeLook();
@@ -843,16 +1491,72 @@ export class Game {
       if (nearAnimal.calm >= 100) this.saveAnimal(nearAnimal, { auto: false });
     }
 
-    // -------------------- polar chill aura
+    // -------------------- polar chill aura (works on both factions)
     const isPolar = player.formId === 'polar' && player.alive;
     const auraR = player.getAuraRadius() + 0.35;
-    for (const z of this.zombies) {
-      z.slowed = isPolar && z.alive && dist2D(z.x, z.z, pp.x, pp.z) <= auraR;
+    for (const e of this.enemies) {
+      e.slowed = isPolar && e.alive && dist2D(e.x, e.z, pp.x, pp.z) <= auraR;
     }
 
-    // -------------------- zombies
-    for (const z of [...this.zombies]) {
-      if (z.alive) z.update(dt, this.time, camera);
+    // -------------------- bamboo groves (healing zones)
+    for (const w of this.wildAnimals) w.inGrove = false;
+    for (const zone of [...this.bambooZones]) {
+      zone.lifetime -= dt;
+      if (zone.lifetime <= 0) continue;
+      zone.pulseTimer -= dt;
+      if (zone.pulseTimer <= 0) {
+        zone.pulseTimer = 0.85;
+        this.fx.ring(
+          { x: zone.x, z: zone.z },
+          { color: zone.color, from: Math.max(0.6, zone.radius * 0.62), to: zone.radius, duration: 0.75, opacity: 0.24 },
+        );
+        this.fx.burst(
+          {
+            x: zone.x + rand(-zone.radius * 0.7, zone.radius * 0.7),
+            y: rand(0.35, 1.6),
+            z: zone.z + rand(-zone.radius * 0.7, zone.radius * 0.7),
+          },
+          { count: 3, color: zone.color, color2: 0xfff6d8, speed: 1.2, speedMin: 0.2, life: 0.9, size: 0.22, gravity: 0.35, up: 0.6, radius: 0.2, drag: 1.2 },
+        );
+      }
+      zone.tickTimer -= dt;
+      if (zone.tickTimer <= 0) {
+        zone.tickTimer = 0.25;
+        const amt = zone.healRate * 0.25;
+        if (player.alive && dist2D(pp.x, pp.z, zone.x, zone.z) <= zone.radius && player.hp < player.maxHp) {
+          player.healQuiet(amt);
+          this.fx.sparkle({ x: pp.x, y: 1.4, z: pp.z }, 0xa8e08a, 1);
+        }
+        for (const a of this.allies) {
+          if (!a.alive) continue;
+          if (dist2D(a.x, a.z, zone.x, zone.z) > zone.radius || a.hp >= a.maxHp) continue;
+          a.hp = Math.min(a.maxHp, a.hp + amt);
+          this.fx.sparkle({ x: a.x, y: a.height * 0.6, z: a.z }, 0xa8e08a, 1);
+        }
+      }
+      for (const w of this.wildAnimals) {
+        if (w.alive && dist2D(w.x, w.z, zone.x, zone.z) <= zone.radius) w.inGrove = true;
+      }
+    }
+
+    // -------------------- enemies
+    for (const e of [...this.enemies]) {
+      if (e.alive) e.update(dt, this.time, camera);
+    }
+
+    // -------------------- projectiles
+    for (const pr of [...this.projectiles]) {
+      if (pr.alive) pr.update(dt);
+    }
+
+    // -------------------- bamboo walls
+    for (const w of [...this.bambooWalls]) {
+      if (w.alive) w.update(dt, this.time, camera);
+    }
+
+    // -------------------- DNA pickups
+    for (const p of [...this.pickups]) {
+      if (p.alive) p.update(dt, this.time);
     }
 
     // -------------------- allies
@@ -873,9 +1577,25 @@ export class Game {
     }
 
     // -------------------- cleanup dead entities
-    this.zombies = this.zombies.filter((z) => {
-      if (z.alive) return true;
-      z.dispose();
+    this.enemies = this.enemies.filter((e) => {
+      if (e.alive) return true;
+      e.dispose();
+      return false;
+    });
+    this.projectiles = this.projectiles.filter((p) => {
+      if (p.alive) return true;
+      p.dispose();
+      return false;
+    });
+    this.bambooWalls = this.bambooWalls.filter((w) => {
+      if (w.alive) return true;
+      w.dispose();
+      return false;
+    });
+    this.bambooZones = this.bambooZones.filter((z) => z.lifetime > 0);
+    this.pickups = this.pickups.filter((p) => {
+      if (p.alive) return true;
+      p.dispose();
       return false;
     });
     this.allies = this.allies.filter((a) => {
@@ -894,10 +1614,10 @@ export class Game {
       return false;
     });
 
-    // -------------------- waves / day end
+    // -------------------- survival timer / dawn
     if (!this.dayEnding) {
-      this.waveManager.update(dt);
-      if (this.waveManager.done && this.zombies.length === 0) {
+      this.nightDirector.update(dt);
+      if (this.nightDirector.timeLeft <= 0) {
         this.finishDay();
       }
     } else {
@@ -909,13 +1629,33 @@ export class Game {
       }
     }
 
-    // ambient zombie groans
-    if (this.zombies.length > 0) {
+    // ambient groans & hunter calls
+    const zombieCount = this.enemies.reduce((n, e) => n + (e.alive && e.faction === 'zombie' ? 1 : 0), 0);
+    const hunterCount = this.enemies.reduce((n, e) => n + (e.alive && e.faction === 'hunter' ? 1 : 0), 0);
+    if (zombieCount > 0) {
       this.groanTimer -= dt;
       if (this.groanTimer <= 0) {
-        this.groanTimer = rand(2.3, 5.2) / Math.max(1, Math.min(2.4, this.zombies.length * 0.35));
+        this.groanTimer = rand(2.3, 5.2) / Math.max(1, Math.min(2.4, zombieCount * 0.35));
         this.audio.zombie();
       }
+    }
+    if (hunterCount > 0) {
+      this.hunterTimer -= dt;
+      if (this.hunterTimer <= 0) {
+        this.hunterTimer = rand(4.5, 8.5);
+        this.audio.hunter();
+      }
+    }
+
+    // low-health heartbeat
+    if (player.alive && !this.dayEnding && player.hp / player.maxHp < 0.3) {
+      this.heartbeatTimer -= dt;
+      if (this.heartbeatTimer <= 0) {
+        this.heartbeatTimer = 0.9;
+        this.audio.heartbeat();
+      }
+    } else {
+      this.heartbeatTimer = 0.25;
     }
 
     // -------------------- world, fx, camera, hud

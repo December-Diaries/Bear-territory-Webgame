@@ -1,10 +1,14 @@
-# Bearhold — Three Coats
+# Bearhold — Keeper of the Wilds
 
 A 3D survival web game made with **Three.js + WebGL**, no build step required.
-You are a bear guarding a forest territory for **10 nights** against the infected.
-You can shift between three coats — Grizzly, Polar, and Black Bear — each with its own
-optional mechanic. Wild animals can be infected and turned into enemies, or saved so they
-join your defence the next night and grow their trust in you.
+You are a bear guarding a forest territory for **10 nights** against two rival factions:
+the **Infected** horde and the **Hunters** who want the land for themselves.
+
+Each night is a **survival timer** — dawn comes when the timer runs out, not when the last
+enemy falls. Surviving faction members fall back and return the next night with more
+experience. You pick **three forms** from your unlocked roster each night, chain different
+abilities into **Combos**, and can recover DNA samples from Poachers to unlock the **Panda**
+and **Sloth Bear** forms.
 
 ## Run it
 
@@ -18,7 +22,8 @@ Then open <http://localhost:8123> in a recent Chrome, Firefox, or Edge.
 
 There is no bundler or install step. Three.js is vendored locally in `vendor/three.module.js`,
 so the game runs offline once the folder is on disk. All art is procedural geometry, and all
-sound is synthesised with the Web Audio API.
+sound — including a looping open-world background melody with pads, bass, plucks and a light
+shaker — is synthesised live with the Web Audio API after your first click.
 
 > A server is required because ES modules do not load from `file://`.
 
@@ -29,91 +34,194 @@ sound is synthesised with the Web Audio API.
 | `W A S D` / arrows | Move (relative to the camera) |
 | Mouse | Look around (click the scene to capture the pointer; `Esc` pauses) |
 | Left click / `Space` / `J` | Claw swipe |
-| Right click / `F` / `K` | Form ability |
-| `1` `2` `3` / `Q` | Switch bear form (Grizzly / Polar / Black Bear / cycle) |
+| Right click / `F` / `K` | Form ability (2 charges; chain forms for Combos) |
+| `1` `2` `3` | Switch between the three forms chosen for tonight |
+| `Q` | Cycle the three chosen forms |
 | Hold `E` near a wild animal | Soothe it: builds trust, cleanses infection, saves it for tomorrow |
-| `P` / `Esc` | Pause |
+| `Z` / `X` / `C` | Command allies: **Aggression** / **Group** / **Flee** (or click the buttons in the allies panel when the cursor is free) |
+| `P` / `Esc` | Pause (Resume, Restart run, or Return to Menu) |
 | `M` | Mute |
 
-## The three coats
+## The five forms
 
-Every form can clear every night — no form is ever required — but each bends the fight:
+You always start with three forms and choose exactly three for each night. Every form
+switches with a full transformation, particles, shockwave rings, light pulse and sound cue.
 
-- **Grizzly — Earthshaker.** Sturdy hide: takes 25% less damage. *Quake Slam* damages and
-  stuns every zombie in a wide radius. Best when the horde crowds you.
-- **Polar — Winter's Breath.** A chill aura slows nearby zombies. *Glacial Roar* freezes
-  everything nearby solid; frozen zombies take 50% extra damage. Best for crowd control
-  and rescuing cornered animals.
-- **Black Bear — Nightstep.** Fastest paws and quickest swipes. *Shadow Dash* carries you
-  through zombies, striking each one while you pass unharmed. Best for repositioning and
-  reaching a panicking animal before it turns.
+| Form | Passive | Ability |
+| --- | --- | --- |
+| **Grizzly — Earthshaker** | Sturdy hide: 25% less damage | **Quake Slam** — AoE damage + stun |
+| **Polar — Winter's Breath** | Chill aura slows nearby enemies | **Glacial Roar** — freezes enemies; frozen enemies take +50% damage |
+| **Black Bear — Nightstep** | Fastest paws and quickest swipes | **Shadow Dash** — invulnerable dash hitting everything crossed |
+| **Panda — Bamboo Warden** | Balanced guard: 18% less damage, harder shoves | **Bamboo Grove** — ring of low-HP bamboo walls that *slowly* heal you and animals inside |
+| **Sloth Bear — Drowsebringer** | Heavy paws: swipes briefly stun | **Drowsy Haze** — makes enemies drowsy, slowing movement and attacks |
 
-Switching forms plays a full transformation: colours, shoulder hump, body proportions,
-squash-and-stretch, an emissive flash, form-specific particles (embers / frost / shadow
-wisps), shockwave rings, a point-light pulse, and a distinct sound cue. Each form also
-leaves a faint ambient trail and a coloured aura ring on the Polar's chill radius.
+### Unlocking forms
+
+- **Panda DNA** — a Poacher carrying it appears from Night 2.
+- **Sloth Bear DNA** — a Poacher carrying it appears from Night 3.
+- Defeat the Poacher and walk over the dropped sample to unlock that form. Samples left on
+  the ground are recovered automatically at dawn. A surviving DNA carrier falls back and
+  returns the next night with its sample and more experience.
+
+### Ability charges, Combos and anti-spam
+
+- Every ability holds **2 charges**, shared across forms and recharged sequentially.
+- **Cooldowns are carried across form switches.** Morphing never resets charges or recharge
+  progress; the HUD tracks them on every chosen form card.
+- Cast a **different** form's ability within the Combo window (4.5s) to trigger a Combo.
+  Combos add big radius/damage/status effects and a special callout.
+- Repeating the **same** form's ability quickly is **strained**: 55% effect and +1.6s extra
+  recharge, so spamming one skill is deliberately weaker than chaining two.
+
+| Combo pair | Combo |
+| --- | --- |
+| Grizzly + Polar | **Shatterquake** — wider blast, bonus damage, freeze and stun |
+| Black + Grizzly | **Meteor Pounce** — harder, wider dash that detonates on landing |
+| Black + Panda | **Thornstep** — leaves a rejuvenating bamboo ring and heals you |
+| Black + Polar | **Frostfang Dash** — dash freezes enemies crossed + icy landing |
+| Black + Sloth | **Nightmare Step** — dash drags enemies into a drowsy haze |
+| Grizzly + Panda | **Ironroot Bulwark** — fortifies bamboo, raises a fresh ring, stuns |
+| Grizzly + Sloth | **Weighted Haze** — haze stuns and heavily slows |
+| Polar + Panda | **Winter Grove** — freezes the grove edge and heals much faster |
+| Polar + Sloth | **Winter Slumber** — freeze plus lingering deep drowsiness |
+| Panda + Sloth | **Lullaby Grove** — grove drowsy-lulls enemies while healing surges |
+
+## The two hostile factions
+
+- **The Infected (Zombies):** a relentless melee swarm — walkers, runners (Night 2+), brutes
+  (Night 4+). They infect wild animals, can convert them into stronger infected, and chase
+  anything that moves. Infected animals that survive can return as veterans too. Their
+  identity is **rot and surges**:
+  - Zombie bites apply **Rot**, a short damage-over-time with a sickly green screen edge
+    and HUD status. Hunter hits never cause Rot.
+  - Every ~15–21s the horde **surges**: all zombies move and attack faster for 5.5s while an
+    extra pack bursts in from one edge, announced by a howl, a green trail signal and a
+    pulsing `surge` tag on the Infected HUD chip.
+  - **Zombie Boss — The Harebinder:** appears on **Night 4** (and again on Night 8 if the
+    first was slain), spawning mid-night with a fully staged **cutscene entry** — letterbox
+    bars, hidden HUD, a low hero camera orbit pushing in on the boss, a title card, a horn
+    sting and ducked music. At the shriek mid-cutscene it **converts every live rabbit in
+    the field into an Infected Hare**, and repeats the warren call every 13s. It has a
+    dedicated top-centre boss health bar, a rabbit-ear crown, bone shoulder spurs, a glowing
+    caged chest core and tattered cloak. Slaying it bursts the horde's morale with a large
+    burst and heals you 15. If it survives to dawn, it falls back into the zombie roster and
+    returns as a veteran boss.
+- **The Hunters:** a coordinated human militia — ranged scouts, trappers (Night 2+),
+  armoured wardens (Night 4+) and DNA-carrying Poachers. They feel like a tactical squad,
+  not another horde:
+  - They **sweep in as a squad** (1–3 hunters) from one shared compass direction, announced
+    by a directional callout ("Hunters sweep in from the North-East!"), a gold flare trail at
+    the edge and a horn. They then regroup for a few seconds before the next sweep.
+  - Ranged hunters **circle at their preferred range** and fire with a **telegraphed aim
+    line** that pulses brighter and turns red just before the straight, dodgeable bolt
+    fires. Stunning or freezing them cancels the shot.
+  - **Trappers lob snare nets** at medium range. A snare roots the bear or an ally for 1.7s
+    (HUD shows `Snared`); you can still swipe, morph or shadow-dash free.
+  - They still target you, your allies and wildlife, keep their distance, poach animals to
+    become well-fed veterans, and block shots against bamboo walls. Hunters and zombies are
+    **not hostile to each other** — both factions only want the bear's territory.
+- **Poaching:** if a hunter catches a wild animal, it poaches the animal instead of infecting
+  it. Each poached animal makes that hunter **well-fed**: if it survives to dawn, it returns
+  fatter the next night — visibly bulkier and larger, with more health and damage but a
+  little extra weight slowing its stride. This is tracked on the hunter survivor roster.
+- **Harpoons:** from **Night 4** one faction arms itself with harpoons; on **Night 7** the
+  other catches up. Harpooners have a long 15s cooldown (plus a short faction-wide lockout)
+  and fire a telegraphed line that drags you or an ally toward them. Dashing or moving away
+  during the wind-up dodges it.
+- **Veterancy:** any faction member alive at dawn becomes a survivor in that faction's
+  roster, gains 1 XP (up to 6) and returns next night with more health, damage, speed and
+  resistance. Roster size is capped per faction. Kill them now or face tougher veterans later.
+- **Difficulty scaling** is mostly new mechanics and veterancy — runners, brutes, ranged
+  hunters, wardens, harpoons, DNA carriers — with only gentle stat inflation per night.
+- **Arena bounds:** enemies stay inside the clearing's outer ring (slightly inside the bear's
+  own movement limit), so ranged hunters and poachers can never kite themselves out of reach
+  of the bear or its allies.
 
 ## How a night works
 
-1. Dusk settles for a moment, then the forest turns to night.
-2. Three to five waves of zombies shamble in from the tree line. Composition scales over
-   the 10 nights: walkers first, runners from night 3, brutes from night 5.
-3. Wild animals (wolf, boar, elk) appear each day — rarer as nights pass. Zombies attack
-   them and fill an infection bar. At 100% infection the animal transforms into a stronger
-   infected enemy and joins the horde.
-4. Hold `E` next to a wild animal to soothe it: trust fills, infection drains, and once
-   trust reaches 100% it escapes to safety and joins your defence the **next** night.
-   Any animal still alive at dawn is also counted as saved.
-5. Saved animals fight beside you the following nights. Each night they survive to dawn,
-   their **trust** increases (up to ★★★★★), making them tougher and stronger. If an ally
-   is overwhelmed it falls back and returns the next dawn, with no trust gain that night.
-6. Rabbits and birds live in the clearing. Rabbits bolt from the horde and are only rarely
-   turned; birds simply fly above the danger and cannot be infected.
-7. When the last wave falls, dawn breaks, you recover 35% vitality, and the forest offers
-   one **random reward** (12 possible gifts: health, damage, speed, cooldown, form-specific
-   upgrades, ally buffs, regeneration, damage resistance, and more). Rewards avoid repeats
-   until the pool runs dry.
-8. Survive night 10 to win. Lose all vitality and the run ends; you can restart at any time.
+1. Before every night, pick **three forms** in the loadout screen. Only unlocked forms are
+   shown as cards, so the starting three fill a clean three-card row; hidden forms sit in a
+   slim unlock note. When four or five forms are unlocked the cards wrap at **three per
+   row** (for example 3 above and 2 below, centered) instead of cramming into one row.
+   Three slots are always selected — choosing another form swaps out Slot 1 — and locked
+   forms show what DNA sample will unlock them.
+2. Dusk settles for 1.6s, then night falls and the survival timer starts:
+   **68s on Night 1, up to 104s on Night 10**.
+3. The Night Director keeps pressure on from both factions (with active caps and spawn
+   pacing that ramp up). Faction members alive at dawn retreat, get +1 XP and join next
+   night's returning roster.
+4. Wild animals (wolf, boar, elk) appear daily. Zombies infect them and hunters poach them;
+   hold `E` to soothe them. Any animal still alive at dawn is saved too. Saved animals join
+   your defence next night — while poached animals fatten the hunters that return.
+5. Allies that survive a night gain trust (up to ★★★★★). At **3★ they evolve into a
+   Guardian** — a new armoured, rune-lit model with boosted health, damage, reach and speed.
+   A downed ally falls back and returns next dawn without trust gain. Command your pack
+   with `Z` **Aggression** (hunt nearby enemies), `X` **Group** (stay tight around you and
+   guard), or `C` **Flee** (run from nearby enemies without fighting). Their ground rings
+   shift gold, green, or ice-blue to match the active command.
+6. When the timer reaches zero, dawn breaks: you recover 35% vitality, surviving enemies
+   fall back, and the forest offers one random reward (15 possible gifts, no repeats until
+   the pool empties).
+7. Survive Night 10 to win. Lose all vitality at any time and the run ends; the pause menu
+   lets you Restart run or Return to Menu.
 
 ## Project layout
 
 ```
-index.html            page shell, HUD, overlays, import map for Three.js
-styles.css            UI, overlays, HUD, floating damage text
+index.html            page shell, HUD, loadout/reward/pause overlays, import map
+styles.css            UI, overlays, HUD, loadout grid, floating combat text
 vendor/three.module.js  vendored Three.js r170
 src/
   main.js             bootstraps the game and shows a friendly WebGL error
-  game.js             state machine, 10-day loop, waves, rewards, allies, camera
+  game.js             state machine, 10-night loop, loadout, factions, groves, rewards
   world.js            sky shader, lighting palettes, ground, forest, fireflies
-  models.js           procedural bear rig, quadruped/animal rigs, zombies, birds,
-                      floating bars and labels
-  bear.js             player controller: movement, swipes, form abilities, morphs
-  entities.js         Zombie, WildAnimal, Ally, Rabbit, Bird, WaveManager
-  fx.js               pooled particles, rings, slash arcs, dash ghosts, lights,
-                      damage numbers, camera shake
-  ui.js               HUD, form cards, toasts, banners, overlays
+  models.js           detailed bear rig (5 forms), hunters, quadrupeds (infected +
+                      guardian), bamboo, DNA pickups, birds, bars and labels
+  bear.js             player controller: movement, swipes, 5 form abilities, charges,
+                      combos, strain, harpoon pull, morphs
+  entities.js         Enemy/Zombie/Hunter, Projectile, BambooWall, DnaPickup,
+                      WildAnimal, Ally, Rabbit, Bird, NightDirector
+  fx.js               pooled particles, rings, beams, slash arcs, dash ghosts,
+                      lights, damage numbers, camera shake
+  ui.js               HUD, loadout, form cards/charges, combo hint, toasts, banners
   audio.js            procedural Web Audio sound effects and ambient wind
   input.js            keyboard, mouse, pointer lock with drag-to-look fallback
-  config.js           forms, animal/zombie stats, rewards, wave composition
+  config.js           forms, combo table, factions, enemy stats, rewards, scaling
   utils.js            small math helpers
 ```
 
 ## Where to take it next
 
-- **Endless mode:** the run limit is `MAX_DAYS` in `src/config.js` and
-  `this.maxDays` in `src/game.js`. `openDawnReward()` currently checks
-  `this.day >= this.maxDays` to show victory; replacing that single branch with a
-  "continue / retire" choice unlocks endless play. Waves scale from `buildDayWaves(day)`
-  and animals from `dailyWildAnimals(day)`, so those functions already accept any day.
-- **Tuning:** all form stats, enemy stats, spawn rates and reward effects live in
-  `src/config.js`.
+- **Tuning:** all form stats, combo metadata, enemy stats, harpoon timing, night duration
+  and reward effects live in `src/config.js`.
+- **Enemy mechanics:** factions are data-driven through `ZOMBIE_TYPES` / `HUNTER_TYPES` and
+  `NightDirector`; new traits (like `harpoon`, `ranged`, `dnaCarrier`) can be layered in
+  `Enemy.update` without touching the player.
 - **Debugging:** `window.__bearhold` in the browser console is the live `Game` instance
-  (useful for teleporting, spawning, or inspecting state while learning).
+  (useful for teleporting, unlocking forms, spawning enemies, or inspecting faction rosters).
 
 ## What was verified
 
-Tested in headless Chromium at 1440×900: title screen, starting a run, pause/resume,
-form morphing and attacks, all three abilities, animal soothing/saving, infection
-conversion into infected enemies, ally survival and trust growth across days, the reward
-overlay, all 10 nights through to the victory screen, defeat and restart, and clean entity
-cleanup between days. No console errors were reported.
+Tested in headless Chromium at 1440×900: title → loadout → night flow, survival timer
+ending nights with enemies still alive, both factions spawning with ranged hunter
+projectiles, straight-line hunter bolts that miss when sidestepped, hunter wildlife targeting
+and poaching (ranged and melee), well-fed hunters returning visibly fatter/tougher on the
+next night's roster, harpoon unlock on Night 4/7 and drag pull, ability charge carry across
+form switches, combo and same-form strain behaviour, Panda bamboo walls blocking enemies and
+slow healing, Sloth drowsy status, Poacher DNA drop and Panda unlock, real loadout card swaps,
+Guardian ally evolution/model, survivor XP returning the next night, pause → Return to Menu,
+defeat/restart, and a full 10-night soak run through to victory with no console errors.
+
+Latest fixes also verified: brighter dusk/night/dawn lighting, hunter positions clamped inside
+melee reach, swipes staying in the bear's current facing, the looping procedural background
+music scheduler, locked forms hidden from the loadout grid with three slots always selected,
+Panda Grove healing reduced to ~19 HP per cast, and ally commands switching cleanly via
+`Z`/`X`/`C`, HUD buttons, and verified Aggression/Group/Flee movement behaviour.
+
+Boss and faction pass verified: The Harebinder's Night 4 cutscene, title card, boss health
+bar, rabbit-to-Infected-Hare conversion (3 rabbits → 3 Infected Hares), repeat shriek
+cooldown, death burst/heal/banner and second boss on Night 8; hunter squads clustering on one
+edge with shared cooldown, telegraphed aim lifecycles, scout bolt firing, trapper snare
+projectiles rooting the player with movement blocked until expiry; zombie bite Rot damage
+and HUD/overlay, zombie surge spawns with speed timer and HUD tag; and a full 10-night soak
+through to victory with no console errors.

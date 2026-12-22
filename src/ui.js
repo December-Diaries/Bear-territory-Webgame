@@ -1,4 +1,7 @@
-import { FORMS, FORM_ORDER, MAX_DAYS, ANIMALS, MAX_TRUST } from './config.js';
+import {
+  FORMS, FORM_ORDER, DEFAULT_FORMS, MAX_DAYS, ANIMALS, MAX_TRUST,
+  ALLY_EVOLVE_TRUST, FORM_UNLOCKS,
+} from './config.js';
 import { clamp } from './utils.js';
 
 function $(id) {
@@ -13,11 +16,12 @@ function hexToRgba(hex, a) {
   return `rgba(${r}, ${g}, ${b}, ${a})`;
 }
 
-const FORM_PASSIVES = {
-  grizzly: 'Sturdy hide: takes 25% less damage.',
-  polar: 'Chill aura: slows nearby zombies.',
-  black: 'Fastest paws and quickest swipes.',
-};
+function fmtTime(sec) {
+  const s = Math.max(0, Math.ceil(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${m}:${String(r).padStart(2, '0')}`;
+}
 
 const REWARD_TAGS = {
   honey: 'Gift of Vitality',
@@ -31,6 +35,9 @@ const REWARD_TAGS = {
   quake: 'Gift of the Grizzly',
   frost: 'Gift of the Polar',
   shadow: 'Gift of the Black Bear',
+  bamboo: 'Gift of the Panda',
+  lullaby: 'Gift of the Sloth Bear',
+  harmony: 'Gift of Harmony',
   blessing: 'Gift of Alliance',
 };
 
@@ -48,9 +55,12 @@ const REWARD_ICONS = {
   claws: '<path d="M7 5c-1 5 0 9 2 13"/><path d="M12 4c-1 5 0 10 2 14"/><path d="M17 5c-1 4 0 8 2 12"/>',
   stride: '<path d="M3 8h10a3 3 0 10-3-3"/><path d="M3 13h16a3 3 0 11-3 3"/><path d="M3 18h7"/>',
   breath: '<path d="M5 16a4 4 0 012-7 5 5 0 019-1 4 4 0 011 8H5z"/><path d="M12 16v4"/><path d="M9 20h6"/>',
+  harmony: '<path d="M4 9h11a3 3 0 013 3"/><path d="M15 6l3 3-3 3"/><path d="M20 15H9a3 3 0 01-3-3"/><path d="M9 18l-3-3 3-3"/>',
   quake: '<path d="M3 20l7-12 4 7 2-3 5 8H3z"/><path d="M11 14l-2 3 3 1-2 2"/>',
   frost: '<path d="M12 3v18"/><path d="M4 7.5l16 9"/><path d="M20 7.5l-16 9"/><path d="M9.5 5L12 7l2.5-2M9.5 19l2.5-2 2.5 2"/>',
   shadow: '<path d="M20 15.5A8.5 8.5 0 019.5 4.8a8.5 8.5 0 1010.5 10.7z"/>',
+  bamboo: '<path d="M8 21V4"/><path d="M16 21V5"/><path d="M8 9h8M8 14h8"/><path d="M8 6L5 3M16 8l3-3M8 13l-3 2M16 15l3 2"/>',
+  lullaby: '<path d="M19 14.5A7.5 7.5 0 0111.5 7a7.5 7.5 0 108.7 8.7z"/><path d="M16 4h4l-4 4h4"/>',
   blessing: '<path d="M5 20c0-8 5.5-14 15-14 0 8.5-5.5 14-15 14z"/><path d="M5 20c3.5-5.5 7.5-8.5 11-10"/>',
   pelt: '<rect x="5" y="4" width="14" height="16" rx="4"/><path d="M9 9h6M9 13h6M9 17h4"/>',
   regen: '<path d="M12 21v-8"/><path d="M12 13C6 13 4 9 4 6c4 0 8 2 8 7z"/><path d="M12 15c0-4 3-7 8-7 0 4-3 7-8 7z"/>',
@@ -69,10 +79,30 @@ export class UI {
       hud: $('hud'),
       day: $('hud-day'),
       phase: $('hud-phase'),
-      wave: $('hud-wave'),
+      timer: $('hud-timer'),
       enemies: $('hud-enemies'),
-      wavePips: $('wave-pips'),
+      zombies: $('hud-zombies'),
+      hunters: $('hud-hunters'),
+      zombiesLabel: $('hud-zombies-label'),
+      huntersLabel: $('hud-hunters-label'),
+      zHarpoon: $('hud-z-harpoon'),
+      zSurge: $('hud-z-surge'),
+      hHarpoon: $('hud-h-harpoon'),
+      bossBar: $('boss-bar'),
+      bossName: $('boss-name'),
+      bossHpText: $('boss-hp-text'),
+      bossHpFill: $('boss-hp-fill'),
+      bossSub: $('boss-sub'),
+      cutscene: $('cutscene'),
+      cutsceneKicker: $('cutscene-kicker'),
+      cutsceneTitle: $('cutscene-title'),
+      cutsceneSub: $('cutscene-sub'),
+      rotFlash: $('rot-flash'),
+      hudStatus: $('hud-status'),
+      vignette: $('vignette'),
+      nightFill: $('hud-night-fill'),
       formCards: $('form-cards'),
+      comboHint: $('combo-hint'),
       hpText: $('hud-hp-text'),
       hpFill: $('hud-hp-fill'),
       hpBar: document.querySelector('.hp-bar'),
@@ -92,6 +122,14 @@ export class UI {
       btnMute: $('btn-mute'),
       start: $('overlay-start'),
       startForms: $('start-forms'),
+      loadout: $('overlay-loadout'),
+      loadoutEyebrow: $('loadout-eyebrow'),
+      loadoutTitle: $('loadout-title'),
+      loadoutSub: $('loadout-sub'),
+      loadoutGrid: $('loadout-grid'),
+      loadoutLocked: $('loadout-locked'),
+      loadoutCount: $('loadout-count'),
+      btnLoadoutConfirm: $('btn-loadout-confirm'),
       reward: $('overlay-reward'),
       rewardEyebrow: $('reward-eyebrow'),
       rewardCard: $('reward-card'),
@@ -114,19 +152,32 @@ export class UI {
     };
 
     this.cardEls = new Map();
-    this.pipsTotal = 0;
     this.alliesSig = '';
     this.bannerTimer = null;
     this.damageTimer = null;
     this.lastDayText = '';
     this.lastPhase = '';
-    this.lastWave = '';
+    this.lastTimer = '';
     this.lastEnemies = '';
     this.lastHpText = '';
+    this.lastZC = -1;
+    this.lastHC = -1;
     this.channelKey = '';
     this.toasts = [];
+    this.comboSig = '';
+    this.comboBar = null;
+    this.lastAllyMode = '';
+    this.packBtns = [...document.querySelectorAll('.pack-btn')];
+    this.cutsceneTimer = null;
+    this.lastStatus = '';
+    this.lastBossHp = '';
 
-    this._buildFormCards();
+    this.activeForms = [...DEFAULT_FORMS];
+    this.loadoutSelection = new Set(DEFAULT_FORMS);
+    this.loadoutUnlocked = new Set(DEFAULT_FORMS);
+    this.loadoutDay = 1;
+
+    this._buildFormCards(this.activeForms);
     this._buildStartForms();
     this._bind();
   }
@@ -135,19 +186,30 @@ export class UI {
     const g = this.game;
     $('btn-start').addEventListener('click', () => g.uiClickStart());
     this.el.btnReward.addEventListener('click', () => g.uiClickReward());
+    this.el.btnLoadoutConfirm.addEventListener('click', () => {
+      const picked = [...this.loadoutSelection].filter((id) => this.loadoutUnlocked.has(id));
+      if (picked.length < 3) return;
+      g.uiClickLoadoutConfirm(picked.slice(0, 3));
+    });
+    for (const btn of this.packBtns) {
+      btn.addEventListener('click', () => g.setAllyMode(btn.dataset.mode));
+    }
     $('btn-resume').addEventListener('click', () => g.resume());
     $('btn-pause').addEventListener('click', () => g.pause());
     $('btn-pause-restart').addEventListener('click', () => g.uiClickRestart());
+    $('btn-pause-menu').addEventListener('click', () => g.uiClickMenu());
     $('btn-defeat-restart').addEventListener('click', () => g.uiClickRestart());
     $('btn-victory-restart').addEventListener('click', () => g.uiClickRestart());
     this.el.btnMute.addEventListener('click', () => g.toggleMute());
   }
 
-  _buildFormCards() {
+  _buildFormCards(forms) {
+    this.activeForms = forms.slice(0, 3);
     this.el.formCards.innerHTML = '';
     this.cardEls.clear();
-    for (const id of FORM_ORDER) {
+    this.activeForms.forEach((id, index) => {
       const form = FORMS[id];
+      if (!form) return;
       const card = document.createElement('div');
       card.className = 'form-card';
       card.dataset.form = id;
@@ -155,9 +217,10 @@ export class UI {
       card.style.setProperty('--form-glow', hexToRgba(form.glow, 0.36));
       card.innerHTML = `
         <div class="fc-top">
-          <span class="fc-key">${form.key}</span>
+          <span class="fc-key">${index + 1}</span>
           <span class="fc-swatch"></span>
           <span class="fc-name">${form.name}</span>
+          <span class="fc-charges" title="Ability charges"><i></i><i></i></span>
         </div>
         <div class="fc-title">${form.title}</div>
         <div class="fc-ability">
@@ -172,13 +235,22 @@ export class UI {
         }
       });
       this.el.formCards.appendChild(card);
-      this.cardEls.set(id, { card, cdFill: card.querySelector('.fc-cd i'), cd: card.querySelector('.fc-cd') });
-    }
+      this.cardEls.set(id, {
+        card,
+        cdFill: card.querySelector('.fc-cd i'),
+        cd: card.querySelector('.fc-cd'),
+        chargeEls: [...card.querySelectorAll('.fc-charges i')],
+      });
+    });
+  }
+
+  setActiveForms(forms) {
+    this._buildFormCards(forms);
   }
 
   _buildStartForms() {
     this.el.startForms.innerHTML = '';
-    for (const id of FORM_ORDER) {
+    for (const id of DEFAULT_FORMS) {
       const form = FORMS[id];
       const row = document.createElement('div');
       row.className = 'fi-row';
@@ -189,17 +261,27 @@ export class UI {
         <div class="fi-text">
           <b>${form.name}</b> <span class="fi-title">${form.title}</span><br>
           <span class="fi-ability">${form.abilityName}</span> — ${form.abilityDesc}
-          <span class="dim">${FORM_PASSIVES[id]}</span>
+          <span class="dim">${form.passives}</span>
         </div>
       `;
       this.el.startForms.appendChild(row);
     }
+    const note = document.createElement('div');
+    note.className = 'fi-row fi-unlock';
+    note.innerHTML = `
+      <div class="fi-swatch locked"></div>
+      <div class="fi-text">
+        <b>Panda &amp; Sloth Bear</b> <span class="fi-title">hidden forms</span><br>
+        Defeat Poachers carrying DNA samples during a night to recover and unlock them.
+      </div>
+    `;
+    this.el.startForms.appendChild(note);
   }
 
   // ------------------------------------------------------------------ overlays
 
   hideAllOverlays() {
-    for (const key of ['start', 'reward', 'pause', 'defeat', 'victory']) {
+    for (const key of ['start', 'loadout', 'reward', 'pause', 'defeat', 'victory']) {
       this.el[key].classList.add('hidden');
     }
   }
@@ -222,9 +304,154 @@ export class UI {
     this.el.pause.classList.add('hidden');
   }
 
+  // --------------------------------------------------------------- cutscene
+
+  showCutscene({ kicker = '', title = '', sub = '' } = {}) {
+    this.el.cutsceneKicker.textContent = kicker;
+    this.el.cutsceneTitle.textContent = title;
+    this.el.cutsceneSub.textContent = sub;
+    this.el.hud.classList.add('cinematic');
+    this.el.bossBar.classList.add('hidden');
+    clearTimeout(this.cutsceneTimer);
+    this.el.cutscene.classList.remove('hidden');
+    this.el.cutscene.classList.remove('active');
+    void this.el.cutscene.offsetWidth;
+    requestAnimationFrame(() => this.el.cutscene.classList.add('active'));
+  }
+
+  hideCutscene() {
+    clearTimeout(this.cutsceneTimer);
+    this.el.cutscene.classList.remove('active');
+    this.el.hud.classList.remove('cinematic');
+    this.cutsceneTimer = setTimeout(() => {
+      if (!this.el.cutscene.classList.contains('active')) {
+        this.el.cutscene.classList.add('hidden');
+      }
+    }, 520);
+  }
+
+  hideBossBar() {
+    this.el.bossBar.classList.add('hidden');
+  }
+
+  _updateBossBar(g) {
+    const boss = g.activeBoss;
+    const show = !!(boss && boss.alive && g.state === 'playing' && !g.cutscene && !g.dayEnding);
+    this.el.bossBar.classList.toggle('hidden', !show);
+    if (!show) return;
+    const def = boss.def || {};
+    const name = def.bossName || 'Zombie Boss';
+    if (this.el.bossName.textContent !== name) this.el.bossName.textContent = name;
+    const sub = def.bossTitle || '';
+    if (this.el.bossSub.textContent !== sub) this.el.bossSub.textContent = sub;
+    const frac = clamp(boss.hp / boss.maxHp, 0, 1);
+    this.el.bossHpFill.style.width = `${frac * 100}%`;
+    const hpText = `${Math.ceil(boss.hp)} / ${Math.round(boss.maxHp)}`;
+    if (hpText !== this.lastBossHp) {
+      this.lastBossHp = hpText;
+      this.el.bossHpText.textContent = hpText;
+    }
+  }
+
+  // ------------------------------------------------------------------ loadout
+
+  showLoadout(day, game) {
+    this.hideAllOverlays();
+    this.loadoutDay = day;
+    this.loadoutUnlocked = new Set(game.unlockedForms);
+    const prev = (game.selectedForms || []).filter((id) => this.loadoutUnlocked.has(id));
+    const sel = [];
+    for (const id of prev) {
+      if (!sel.includes(id) && sel.length < 3) sel.push(id);
+    }
+    for (const id of FORM_ORDER) {
+      if (sel.length >= 3) break;
+      if (this.loadoutUnlocked.has(id) && !sel.includes(id)) sel.push(id);
+    }
+    this.loadoutSelection = new Set(sel.slice(0, 3));
+
+    this.el.loadoutEyebrow.textContent = `Prepare for Night ${day} of ${MAX_DAYS}`;
+    this.el.loadoutTitle.textContent = day === 1 ? 'Choose three forms' : 'Choose tonight\'s three forms';
+    const extra = this.loadoutUnlocked.size > 3;
+    this.el.loadoutSub.textContent = extra
+      ? 'Pick three forms for tonight. Choosing a new form swaps out Slot 1. Keys 1, 2 and 3 switch between them; chaining different abilities triggers Combos.'
+      : 'Your three starting forms are ready for tonight. Keys 1, 2 and 3 switch between them; chaining different abilities triggers Combos.';
+    this._renderLoadout();
+    this.el.loadout.classList.remove('hidden');
+  }
+
+  _renderLoadout() {
+    const sel = this.loadoutSelection;
+    const unlockedIds = FORM_ORDER.filter((id) => this.loadoutUnlocked.has(id));
+    const lockedIds = FORM_ORDER.filter((id) => !this.loadoutUnlocked.has(id));
+    const unlockedSel = [...sel].filter((id) => this.loadoutUnlocked.has(id));
+    const grid = this.el.loadoutGrid;
+    grid.innerHTML = '';
+    grid.className = `loadout-grid count-${Math.min(5, Math.max(3, unlockedIds.length))}`;
+    const wrap = this.el.loadout.querySelector('.loadout-wrap');
+    if (wrap) wrap.classList.toggle('compact', unlockedIds.length <= 3);
+
+    // Only unlocked forms appear as cards; locked ones live in a quiet hint
+    // pill below the grid so the screen stays airy with the starting three.
+    for (const id of unlockedIds) {
+      const form = FORMS[id];
+      const order = unlockedSel.indexOf(id);
+      const selected = order >= 0;
+      const card = document.createElement('div');
+      card.dataset.form = id;
+      card.className = `loadout-card${selected ? ' selected' : ''}`;
+      card.style.setProperty('--form-color', form.css);
+      card.style.setProperty('--form-glow', hexToRgba(form.glow, 0.42));
+      card.innerHTML = `
+        <div class="lc-head">
+          <span class="lc-swatch"></span>
+          <span class="lc-name">${form.name}</span>
+          <span class="lc-badge">${selected ? `Slot ${order + 1}` : 'Swap in'}</span>
+        </div>
+        <div class="lc-title">${form.title}</div>
+        <div class="lc-line"><b>Passive</b> ${form.passives}</div>
+        <div class="lc-ability"><b>${form.abilityName}</b> — ${form.abilityDesc}</div>
+        <div class="lc-meta">Cooldown ${form.abilityCooldown}s · 2 charges</div>
+      `;
+      card.addEventListener('click', () => this._toggleLoadout(id));
+      grid.appendChild(card);
+    }
+
+    if (lockedIds.length > 0) {
+      const names = lockedIds.map((id) => FORMS[id].name).join(' · ');
+      this.el.loadoutLocked.classList.remove('hidden');
+      this.el.loadoutLocked.innerHTML = `
+        <span class="locked-dot"></span>
+        <span><b>${lockedIds.length} form${lockedIds.length === 1 ? '' : 's'} still hidden:</b> ${names} — recover DNA from Poachers during a night.</span>
+      `;
+    } else {
+      this.el.loadoutLocked.classList.add('hidden');
+      this.el.loadoutLocked.innerHTML = '';
+    }
+
+    this.el.loadoutCount.textContent = unlockedSel.length === 3
+      ? `Tonight: ${unlockedSel.map((id) => FORMS[id].name).join(' · ')}`
+      : `${unlockedSel.length} / 3 selected`;
+    this.el.btnLoadoutConfirm.disabled = unlockedSel.length !== 3;
+  }
+
+  _toggleLoadout(id) {
+    if (!this.loadoutUnlocked.has(id)) return;
+    const sel = this.loadoutSelection;
+    // Always keep three forms slotted: clicking an unselected form when three
+    // are chosen swaps out Slot 1 instead of leaving you with fewer than three.
+    if (sel.has(id)) return;
+    if (sel.size >= 3) {
+      const first = sel.values().next().value;
+      sel.delete(first);
+    }
+    sel.add(id);
+    this._renderLoadout();
+  }
+
   showReward({ day, reward, allyNotes = [], isFinal = false }) {
     this.hideAllOverlays();
-    this.el.rewardEyebrow.textContent = `Dawn breaks — Day ${day} survived`;
+    this.el.rewardEyebrow.textContent = `Dawn breaks — Night ${day} survived`;
     this.el.rewardCard.style.setProperty('--reward-color', reward.color);
     this.el.rewardIcon.innerHTML = iconSvg(reward.id);
     this.el.rewardTitle.textContent = reward.title;
@@ -233,9 +460,8 @@ export class UI {
     this.el.rewardAllies.innerHTML = allyNotes
       .map((line) => `<div class="reward-ally-line">${line}</div>`)
       .join('');
-    this.el.btnReward.textContent = isFinal ? 'See What the Forest Became' : `Continue to Day ${day + 1}`;
+    this.el.btnReward.textContent = isFinal ? 'See What the Forest Became' : `Continue to Night ${day + 1}`;
 
-    // replay the card pop animation
     const card = this.el.rewardCard;
     card.style.animation = 'none';
     void card.offsetHeight;
@@ -366,7 +592,7 @@ export class UI {
   updateHud() {
     const g = this.game;
     const p = g.player;
-    const wm = g.waveManager;
+    const dir = g.nightDirector;
 
     // day
     const dayText = `Day ${g.day}`;
@@ -382,45 +608,49 @@ export class UI {
       this.el.phase.textContent = phaseText;
     }
 
-    // wave
-    let waveText = 'Quiet dusk';
-    let enemies = 0;
-    if (g.dayEnding) {
-      waveText = 'Dawn';
-      enemies = 0;
-    } else if (wm) {
-      const aliveZombies = g.zombies.reduce((n, z) => n + (z.alive ? 1 : 0), 0);
-      enemies = wm.pendingSpawns + aliveZombies;
-      if (wm.waveIndex >= 0) waveText = `Wave ${wm.waveIndex + 1} / ${wm.totalWaves}`;
-      else waveText = 'Quiet dusk';
+    // survival timer + progress
+    const duration = dir ? dir.duration : 0;
+    const left = g.dayEnding || !dir ? 0 : Math.max(0, dir.timeLeft);
+    const timerText = g.dayEnding ? 'Dawn' : fmtTime(left);
+    if (timerText !== this.lastTimer) {
+      this.lastTimer = timerText;
+      this.el.timer.textContent = timerText;
     }
-    if (waveText !== this.lastWave) {
-      this.lastWave = waveText;
-      this.el.wave.textContent = waveText;
+    const progress = duration > 0 ? clamp(1 - left / duration, 0, 1) : 0;
+    this.el.nightFill.style.width = `${progress * 100}%`;
+
+    // faction counts / threats
+    let zCount = 0;
+    let hCount = 0;
+    for (const e of g.enemies) {
+      if (!e.alive) continue;
+      if (e.faction === 'hunter') hCount++;
+      else zCount++;
     }
-    const enemyText = g.dayEnding
-      ? 'Territory safe'
-      : `${enemies} threat${enemies === 1 ? '' : 's'} remain`;
+    const total = zCount + hCount;
+    let enemyText;
+    if (g.dayEnding) enemyText = 'The factions fall back';
+    else if (g.phaseLabel === 'Dusk') enemyText = 'The factions are gathering';
+    else enemyText = `${total} threat${total === 1 ? '' : 's'} remain`;
     if (enemyText !== this.lastEnemies) {
       this.lastEnemies = enemyText;
       this.el.enemies.textContent = enemyText;
     }
-
-    // wave pips
-    if (wm) {
-      if (this.pipsTotal !== wm.totalWaves) {
-        this.pipsTotal = wm.totalWaves;
-        this.el.wavePips.innerHTML = Array.from({ length: wm.totalWaves }, () => '<i></i>').join('');
-      }
-      const pips = this.el.wavePips.children;
-      for (let i = 0; i < pips.length; i++) {
-        let cls = 'upcoming';
-        if (i < wm.waveIndex) cls = 'cleared';
-        else if (i === wm.waveIndex) cls = 'active';
-        if (g.dayEnding) cls = 'cleared';
-        if (pips[i].className !== cls) pips[i].className = cls;
-      }
+    if (zCount !== this.lastZC) {
+      this.lastZC = zCount;
+      this.el.zombies.textContent = String(zCount);
+      this.el.zombiesLabel.textContent = zCount === 1 ? 'infected' : 'infected';
     }
+    if (hCount !== this.lastHC) {
+      this.lastHC = hCount;
+      this.el.hunters.textContent = String(hCount);
+      this.el.huntersLabel.textContent = hCount === 1 ? 'hunter' : 'hunters';
+    }
+    this.el.zHarpoon.classList.toggle('hidden', !g.factions.zombie.harpoonUnlocked);
+    this.el.hHarpoon.classList.toggle('hidden', !g.factions.hunter.harpoonUnlocked);
+    this.el.zSurge.classList.toggle('hidden', !(g.factions.zombie.surgeUntil > g.time));
+
+    this._updateBossBar(g);
 
     // health
     const ratio = clamp(p.hp / p.maxHp, 0, 1);
@@ -431,6 +661,7 @@ export class UI {
       this.el.hpText.textContent = hpText;
     }
     this.el.hpBar.classList.toggle('low', ratio < 0.3);
+    this.el.vignette.classList.toggle('danger', ratio < 0.3 && p.alive && g.state === 'playing');
     if (p.regen > 0) {
       this.el.regen.classList.remove('hidden');
       this.el.regen.textContent = `Regrowth +${p.regen.toFixed(1)}/s`;
@@ -438,17 +669,88 @@ export class UI {
       this.el.regen.classList.add('hidden');
     }
 
-    // form cards
-    const cdMax = p.getAbilityCdMax();
-    const cdFrac = cdMax > 0 ? clamp(1 - p.abilityTimer / cdMax, 0, 1) : 1;
-    for (const [id, entry] of this.cardEls) {
-      entry.card.classList.toggle('active', id === p.formId);
-      entry.cdFill.style.width = `${cdFrac * 100}%`;
-      entry.cd.classList.toggle('ready', cdFrac >= 0.999);
+    // rot / snare feedback
+    const rotRatio = clamp((p.rotTimer || 0) / 4.5, 0, 1);
+    this.el.rotFlash.style.opacity = String(rotRatio * 0.45);
+    let status = '';
+    if (p.rootTimer > 0) status += `Snared ${p.rootTimer.toFixed(1)}s`;
+    if (p.rotTimer > 0) status += `${status ? ' · ' : ''}Rot ${p.rotTimer.toFixed(1)}s`;
+    if (status !== this.lastStatus) {
+      this.lastStatus = status;
+      this.el.hudStatus.textContent = status;
+      this.el.hudStatus.classList.toggle('hidden', !status);
     }
 
-    // allies panel
+    // form cards, charges and combo readiness
+    const info = p.getRechargeInfo();
+    for (const [id, entry] of this.cardEls) {
+      const active = id === p.formId;
+      entry.card.classList.toggle('active', active);
+      entry.cdFill.style.width = `${info.progress * 100}%`;
+      entry.cd.classList.toggle('ready', info.charges > 0);
+      entry.chargeEls.forEach((el, i) => {
+        el.classList.toggle('filled', i < info.charges);
+      });
+      const combo = !active && p.abilityCharges > 0 ? p.getActiveCombo(id) : null;
+      entry.card.classList.toggle('combo-ready', !!combo);
+    }
+
+    this._updateComboHint(g);
+
+    // allies panel + pack command
     this._updateAllies(g);
+    this._updatePackCommand(g);
+  }
+
+  _updatePackCommand(g) {
+    const mode = g.allyMode || 'aggression';
+    if (mode === this.lastAllyMode) return;
+    this.lastAllyMode = mode;
+    for (const btn of this.packBtns) {
+      btn.classList.toggle('active', btn.dataset.mode === mode);
+    }
+  }
+
+  _updateComboHint(g) {
+    const p = g.player;
+    const active = g.state === 'playing' && !g.dayEnding && p.alive
+      && p.lastAbilityForm
+      && (g.time - p.lastAbilityAt) <= p.getComboWindow()
+      && p.abilityCharges > 0;
+    if (!active) {
+      if (this.comboSig !== '') {
+        this.comboSig = '';
+        this.comboBar = null;
+        this.el.comboHint.classList.add('hidden');
+      }
+      return;
+    }
+    const pairs = [];
+    for (const id of p.activeForms) {
+      if (id === p.lastAbilityForm || !FORMS[id]) continue;
+      const c = p.getActiveCombo(id);
+      if (c) pairs.push(`${FORMS[id].name}: ${c.name}`);
+    }
+    if (pairs.length === 0) {
+      this.el.comboHint.classList.add('hidden');
+      this.comboSig = '';
+      return;
+    }
+    const remaining = Math.max(0, p.getComboWindow() - (g.time - p.lastAbilityAt));
+    const sig = `${p.lastAbilityForm}|${p.activeForms.join(',')}|${pairs.join(';')}`;
+    if (sig !== this.comboSig) {
+      this.comboSig = sig;
+      this.el.comboHint.innerHTML = `
+        <span class="combo-kicker">Combo window</span>
+        <span class="combo-paths">${FORMS[p.lastAbilityForm].name} → ${pairs.join(' · ')}</span>
+        <span class="combo-bar"><i></i></span>
+      `;
+      this.comboBar = this.el.comboHint.querySelector('.combo-bar i');
+    }
+    this.el.comboHint.classList.remove('hidden');
+    if (this.comboBar) {
+      this.comboBar.style.width = `${clamp(remaining / p.getComboWindow(), 0, 1) * 100}%`;
+    }
   }
 
   _updateAllies(g) {
@@ -471,12 +773,13 @@ export class UI {
       const def = ANIMALS[e.species];
       const pending = e.joinDay > g.day;
       const down = !!e.downedToday;
-      const cls = pending ? 'pending' : down ? 'down' : '';
+      const evolved = e.trust >= ALLY_EVOLVE_TRUST;
+      const cls = [pending ? 'pending' : down ? 'down' : '', evolved ? 'evolved' : ''].filter(Boolean).join(' ');
       const speciesText = pending
         ? `${def.name} · joins next night`
         : down
           ? `${def.name} · returns at dawn`
-          : def.name;
+          : `${def.name}${evolved ? ' · Guardian' : ''}`;
       const trust = '★'.repeat(clamp(e.trust, 1, MAX_TRUST));
       return `<div class="ally-row ${cls}" style="--ally-color:${def.css}">
         <span class="ally-dot"></span>
@@ -492,13 +795,29 @@ export class UI {
     this.clearToasts();
     this.hideBanner();
     this.alliesSig = '';
-    this.pipsTotal = 0;
     this.lastDayText = '';
     this.lastPhase = '';
-    this.lastWave = '';
+    this.lastTimer = '';
     this.lastEnemies = '';
     this.lastHpText = '';
+    this.lastZC = -1;
+    this.lastHC = -1;
     this.channelKey = '';
+    this.comboSig = '';
+    this.comboBar = null;
+    this.lastAllyMode = '';
+    this.lastStatus = '';
+    this.lastBossHp = '';
     this.el.channelPrompt.classList.add('hidden');
+    this.el.comboHint.classList.add('hidden');
+    this.el.comboHint.innerHTML = '';
+    this.el.bossBar.classList.add('hidden');
+    this.el.hudStatus.classList.add('hidden');
+    this.el.rotFlash.style.opacity = '0';
+    this.el.vignette.classList.remove('danger');
+    clearTimeout(this.cutsceneTimer);
+    this.el.cutscene.classList.remove('active');
+    this.el.cutscene.classList.add('hidden');
+    this.el.hud.classList.remove('cinematic');
   }
 }

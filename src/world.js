@@ -8,25 +8,25 @@ import { TERRITORY_RADIUS } from './config.js';
 
 const PALETTE_DEFS = {
   dusk: {
-    top: 0x22204a, horizon: 0xe27b52, fog: 0x6a4555, fogDensity: 0.0105,
-    light: 0xffb07e, lightIntensity: 2.3, hemiSky: 0x9a7196, hemiGround: 0x3c382c, hemiIntensity: 1.25,
-    stars: 0.25, fireflies: 0.45,
-    celestial: 0xffb878, celestialPos: [-68, 36, -88], celestialSize: 5.6,
-    exposure: 1.38,
+    top: 0x2d2b62, horizon: 0xf08d62, fog: 0x7d5868, fogDensity: 0.0088,
+    light: 0xffc08f, lightIntensity: 3.0, hemiSky: 0xc09ac0, hemiGround: 0x554f3e, hemiIntensity: 1.7,
+    stars: 0.2, fireflies: 0.45,
+    celestial: 0xffc58a, celestialPos: [-68, 36, -88], celestialSize: 5.6,
+    exposure: 1.56,
   },
   night: {
-    top: 0x071128, horizon: 0x1b3558, fog: 0x0d1d34, fogDensity: 0.0125,
-    light: 0x9bbaff, lightIntensity: 1.9, hemiSky: 0x4b668f, hemiGround: 0x1c2d26, hemiIntensity: 1.05,
-    stars: 1.0, fireflies: 1.0,
-    celestial: 0xdbe8ff, celestialPos: [48, 70, -48], celestialSize: 4.4,
-    exposure: 1.3,
+    top: 0x0e1f42, horizon: 0x31568a, fog: 0x1b3558, fogDensity: 0.0098,
+    light: 0xc4d8ff, lightIntensity: 2.85, hemiSky: 0x88a4d4, hemiGround: 0x3a5044, hemiIntensity: 1.65,
+    stars: 0.9, fireflies: 1.0,
+    celestial: 0xe8f1ff, celestialPos: [48, 70, -48], celestialSize: 4.4,
+    exposure: 1.54,
   },
   dawn: {
-    top: 0x3d66a0, horizon: 0xffc48a, fog: 0x96808a, fogDensity: 0.0095,
-    light: 0xffd9b0, lightIntensity: 2.5, hemiSky: 0xb3c2e2, hemiGround: 0x4c4b36, hemiIntensity: 1.35,
-    stars: 0.0, fireflies: 0.12,
-    celestial: 0xffdfb4, celestialPos: [78, 32, -82], celestialSize: 6.4,
-    exposure: 1.44,
+    top: 0x4a7dbb, horizon: 0xffd6a4, fog: 0xae98a2, fogDensity: 0.008,
+    light: 0xffe5c6, lightIntensity: 3.1, hemiSky: 0xd2ddf4, hemiGround: 0x626046, hemiIntensity: 1.72,
+    stars: 0.0, fireflies: 0.1,
+    celestial: 0xffe8c4, celestialPos: [78, 32, -82], celestialSize: 6.4,
+    exposure: 1.6,
   },
 };
 
@@ -255,8 +255,8 @@ export class World {
     this.scene.add(this.sun.target);
 
     // warm fill so the clearing center never goes pitch black
-    this.fill = new THREE.PointLight(0xffc48a, 20, 42, 1.7);
-    this.fill.position.set(0, 8, 3);
+    this.fill = new THREE.PointLight(0xffd2a4, 30, 52, 1.45);
+    this.fill.position.set(0, 9, 3);
     this.scene.add(this.fill);
   }
 
@@ -611,8 +611,8 @@ export class World {
 
     this.renderer.toneMappingExposure = s.exposure;
 
-    // warm center glow stronger at dusk/dawn, still gentle at night
-    this.fill.intensity = 16 + (1 - s.stars) * 22;
+    // warm center glow keeps the clearing readable at every hour
+    this.fill.intensity = 32 + (1 - s.stars) * 28;
 
     if (this.ground && this.scene.fog) {
       this.ground.material.needsUpdate = false;

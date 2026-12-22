@@ -1,6 +1,39 @@
 // Tiny procedural sound engine — no audio files, just Web Audio synthesis.
 // Everything is guarded so the game still runs if audio is unavailable.
 
+const midiToFreq = (m) => 440 * Math.pow(2, (m - 69) / 12);
+
+// A looping open-world tune: warm pads, soft bass, plucked arpeggios and a
+// hummable lead over a 16-bar D-major progression.
+const MUSIC_CHORDS = {
+  D: { root: 38, notes: [50, 54, 57], pluck: [62, 66, 69, 66] },
+  A: { root: 45, notes: [45, 49, 52], pluck: [57, 61, 64, 61] },
+  Bm: { root: 47, notes: [47, 50, 54], pluck: [59, 62, 66, 62] },
+  G: { root: 43, notes: [43, 47, 50], pluck: [55, 59, 62, 59] },
+};
+const MUSIC_BARS = [
+  'D', 'A', 'Bm', 'G', 'D', 'A', 'G', 'A',
+  'Bm', 'G', 'D', 'A', 'Bm', 'G', 'A', 'D',
+];
+const MUSIC_MELODY = [
+  [78, 81, 83, 81, 78, 76, 74, null],
+  [76, 81, 85, 83, 81, 78, 76, null],
+  [74, 78, 83, 81, 78, null, 76, null],
+  [71, 74, 79, 78, 76, 74, 71, null],
+  [78, 81, 83, 81, 78, 76, 74, null],
+  [76, 81, 85, 83, 81, null, 88, null],
+  [79, 81, 83, 81, 79, 76, 74, null],
+  [76, 78, 81, 78, 76, null, null, null],
+  [83, 81, 78, 74, 76, 78, 81, null],
+  [79, 78, 76, 74, 71, 74, 76, null],
+  [78, 81, 86, 86, 83, 81, 78, null],
+  [85, 83, 81, 79, 81, 78, 76, null],
+  [74, 78, 83, 81, 78, 76, 74, null],
+  [71, 74, 79, 81, 83, 81, 79, null],
+  [76, 81, 85, 88, 85, 81, 76, null],
+  [78, 81, 83, 86, 83, 81, 78, null],
+];
+
 export class AudioEngine {
   constructor() {
     this.ctx = null;
@@ -9,6 +42,14 @@ export class AudioEngine {
     this.muted = false;
     this.ambientStarted = false;
     this.zombieCooldown = 0;
+
+    // background music state
+    this.musicStarted = false;
+    this.musicTimer = null;
+    this.musicGain = null;
+    this.musicBpm = 92;
+    this.musicStep = 0;
+    this.nextNoteTime = 0;
   }
 
   init() {
@@ -69,6 +110,167 @@ export class AudioEngine {
     }
   }
 
+  // ------------------------------------------------------------------ music
+
+  startMusic() {
+    if (!this.ctx || this.musicStarted) return;
+    this.musicStarted = true;
+    try {
+      const ctx = this.ctx;
+      this.musicGain = ctx.createGain();
+      this.musicGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      this.musicGain.gain.exponentialRampToValueAtTime(0.62, ctx.currentTime + 2.4);
+      this.musicGain.connect(this.master);
+
+      // soft echo for an open-air, wandering feel
+      const send = ctx.createGain();
+      send.gain.value = 0.45;
+      const delay = ctx.createDelay(1.2);
+      delay.delayTime.value = 0.33;
+      const feedback = ctx.createGain();
+      feedback.gain.value = 0.24;
+      const wet = ctx.createGain();
+      wet.gain.value = 0.17;
+      this.musicGain.connect(send);
+      send.connect(delay);
+      delay.connect(feedback);
+      feedback.connect(delay);
+      delay.connect(wet);
+      wet.connect(this.master);
+
+      this.musicStep = 0;
+      this.nextNoteTime = ctx.currentTime + 0.15;
+      this.musicTimer = setInterval(() => this._musicTick(), 60);
+      this._musicTick();
+    } catch {
+      this.musicStarted = false;
+      this.musicGain = null;
+    }
+  }
+
+  duckMusic(mult = 1) {
+    if (!this.ctx || !this.musicGain) return;
+    try {
+      this.musicGain.gain.setTargetAtTime(0.62 * mult, this.ctx.currentTime, 0.18);
+    } catch { /* ignore */ }
+  }
+
+  _musicEighth() {
+    return 60 / this.musicBpm / 2;
+  }
+
+  _musicTone(midi, time, dur, {
+    type = 'triangle', gain = 0.04, attack = 0.02, release = 0.15, detune = 0,
+  } = {}) {
+    if (!this.ctx || !this.musicGain) return;
+    try {
+      const ctx = this.ctx;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(midiToFreq(midi), time);
+      if (detune) osc.detune.setValueAtTime(detune, time);
+      const end = time + Math.max(dur, attack + release + 0.04);
+      g.gain.setValueAtTime(0.0001, time);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), time + attack);
+      g.gain.setValueAtTime(gain, end - release);
+      g.gain.exponentialRampToValueAtTime(0.0001, end);
+      osc.connect(g).connect(this.musicGain);
+      osc.start(time);
+      osc.stop(end + 0.05);
+    } catch { /* ignore */ }
+  }
+
+  _musicKick(time, gain = 0.05) {
+    if (!this.ctx || !this.musicGain) return;
+    try {
+      const ctx = this.ctx;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(108, time);
+      osc.frequency.exponentialRampToValueAtTime(44, time + 0.16);
+      g.gain.setValueAtTime(0.0001, time);
+      g.gain.exponentialRampToValueAtTime(gain, time + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, time + 0.2);
+      osc.connect(g).connect(this.musicGain);
+      osc.start(time);
+      osc.stop(time + 0.24);
+    } catch { /* ignore */ }
+  }
+
+  _musicShaker(time, dur = 0.05, gain = 0.007) {
+    if (!this.ctx || !this.musicGain || !this.noiseBuf) return;
+    try {
+      const ctx = this.ctx;
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'highpass';
+      filter.frequency.value = 6200;
+      filter.Q.value = 0.7;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, time);
+      g.gain.exponentialRampToValueAtTime(gain, time + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+      src.connect(filter).connect(g).connect(this.musicGain);
+      src.start(time, Math.random() * 0.8, dur + 0.03);
+    } catch { /* ignore */ }
+  }
+
+  _scheduleMusicStep(step, t) {
+    const eighth = this._musicEighth();
+    const bar = Math.floor(step / 8) % MUSIC_BARS.length;
+    const slot = step % 8;
+    const chord = MUSIC_CHORDS[MUSIC_BARS[bar]];
+    if (!chord) return;
+
+    if (slot === 0) {
+      const barDur = eighth * 8;
+      chord.notes.forEach((n, i) => {
+        this._musicTone(n, t, barDur * 0.96, {
+          type: 'triangle', gain: 0.015, attack: 0.22, release: 0.35, detune: i % 2 ? 5 : -5,
+        });
+      });
+      this._musicTone(chord.root, t, eighth * 1.8, { type: 'triangle', gain: 0.07, attack: 0.02, release: 0.2 });
+      this._musicKick(t, 0.05);
+    }
+    if (slot === 4) {
+      this._musicTone(chord.root, t, eighth * 1.8, { type: 'triangle', gain: 0.055, attack: 0.02, release: 0.2 });
+      this._musicKick(t, 0.042);
+    }
+    if (slot === 2 || slot === 4 || slot === 6) {
+      const idx = slot === 2 ? 0 : slot === 4 ? 1 : 3;
+      this._musicTone(chord.pluck[idx], t, eighth * 1.3, { type: 'sine', gain: 0.022, attack: 0.012, release: 0.2 });
+    }
+    const note = MUSIC_MELODY[bar] ? MUSIC_MELODY[bar][slot] : null;
+    if (note != null) {
+      this._musicTone(note, t, eighth * 1.75, { type: 'triangle', gain: 0.044, attack: 0.022, release: 0.16 });
+      this._musicTone(note, t + 0.01, eighth * 1.5, { type: 'sine', gain: 0.011, attack: 0.03, release: 0.15, detune: 7 });
+    }
+    if (slot % 2 === 1) this._musicShaker(t, 0.05, slot === 3 || slot === 7 ? 0.0085 : 0.006);
+  }
+
+  _musicTick() {
+    if (!this.ctx || !this.musicGain) return;
+    const ctx = this.ctx;
+    if (ctx.state !== 'running') {
+      this.nextNoteTime = ctx.currentTime + 0.12;
+      return;
+    }
+    if (this.nextNoteTime < ctx.currentTime - 0.4) {
+      this.nextNoteTime = ctx.currentTime + 0.08;
+    }
+    const horizon = ctx.currentTime + 0.3;
+    let guard = 0;
+    while (this.nextNoteTime < horizon && guard < 16) {
+      this._scheduleMusicStep(this.musicStep, this.nextNoteTime);
+      this.musicStep = (this.musicStep + 1) % (16 * 8);
+      this.nextNoteTime += this._musicEighth();
+      guard++;
+    }
+  }
+
   _tone({ freq = 440, freqEnd = null, type = 'sine', dur = 0.15, gain = 0.1, delay = 0, attack = 0.008 }) {
     if (!this.ctx) return;
     try {
@@ -114,7 +316,11 @@ export class AudioEngine {
   }
 
   attack(formId) {
-    const pitch = formId === 'grizzly' ? 0.75 : formId === 'black' ? 1.35 : 1.05;
+    const pitch = formId === 'grizzly' ? 0.75
+      : formId === 'black' ? 1.35
+        : formId === 'panda' ? 0.95
+          : formId === 'sloth' ? 0.82
+            : 1.05;
     this._noise({ dur: 0.13, gain: 0.085, type: 'bandpass', freq: 1500 * pitch, freqEnd: 380 * pitch, q: 1.2 });
     this._tone({ freq: 120 * pitch, freqEnd: 58 * pitch, type: 'sine', dur: 0.14, gain: 0.09 });
   }
@@ -153,6 +359,13 @@ export class AudioEngine {
         this._tone({ freq: f * 2, type: 'sine', dur: 0.16, gain: 0.016, delay: i * 0.045 + 0.02 });
       });
       this._noise({ dur: 0.34, gain: 0.045, type: 'bandpass', freq: 3400, q: 0.7 });
+    } else if (kind === 'panda') {
+      [587, 740, 880, 1175].forEach((f, i) => this._tone({ freq: f, type: 'sine', dur: 0.32, gain: 0.045, delay: i * 0.055 }));
+      this._noise({ dur: 0.4, gain: 0.055, type: 'bandpass', freq: 1600, freqEnd: 900, q: 0.8 });
+    } else if (kind === 'sloth') {
+      this._tone({ freq: 196, freqEnd: 110, type: 'sine', dur: 0.55, gain: 0.09, attack: 0.06 });
+      this._tone({ freq: 293, freqEnd: 165, type: 'triangle', dur: 0.5, gain: 0.035, delay: 0.05 });
+      this._noise({ dur: 0.45, gain: 0.04, type: 'lowpass', freq: 720, q: 0.6 });
     } else {
       this._noise({ dur: 0.24, gain: 0.075, type: 'bandpass', freq: 1800, freqEnd: 300, q: 1.4 });
       this._tone({ freq: 480, freqEnd: 210, type: 'sine', dur: 0.22, gain: 0.055 });
@@ -206,5 +419,101 @@ export class AudioEngine {
   defeat() {
     [330, 277, 220, 165].forEach((f, i) => this._tone({ freq: f, type: 'sine', dur: 0.75, gain: 0.075, delay: i * 0.22 }));
     this._noise({ dur: 1.2, gain: 0.05, type: 'lowpass', freq: 260, q: 0.6, attack: 0.1 });
+  }
+
+  bamboo() {
+    this._noise({ dur: 0.5, gain: 0.07, type: 'bandpass', freq: 2200, freqEnd: 900, q: 0.8 });
+    [392, 523, 659, 784].forEach((f, i) => this._tone({ freq: f, type: 'triangle', dur: 0.4, gain: 0.045, delay: i * 0.06 }));
+  }
+
+  drowsy() {
+    [330, 294, 247, 196].forEach((f, i) => this._tone({ freq: f, freqEnd: f * 0.86, type: 'sine', dur: 0.55, gain: 0.055, delay: i * 0.09, attack: 0.04 }));
+    this._noise({ dur: 0.7, gain: 0.035, type: 'lowpass', freq: 520, q: 0.5, attack: 0.12 });
+  }
+
+  combo() {
+    [523, 659, 784, 1047, 1319].forEach((f, i) => {
+      this._tone({ freq: f, type: 'triangle', dur: 0.28, gain: 0.055, delay: i * 0.045 });
+      this._tone({ freq: f * 1.5, type: 'sine', dur: 0.22, gain: 0.02, delay: i * 0.045 + 0.015 });
+    });
+    this._noise({ dur: 0.36, gain: 0.06, type: 'bandpass', freq: 2600, freqEnd: 4200, q: 1.1 });
+  }
+
+  harpoon() {
+    this._tone({ freq: 240, freqEnd: 90, type: 'square', dur: 0.12, gain: 0.055 });
+    this._noise({ dur: 0.34, gain: 0.11, type: 'bandpass', freq: 2600, freqEnd: 520, q: 1.6 });
+    this._tone({ freq: 96, freqEnd: 46, type: 'sine', dur: 0.3, gain: 0.13, delay: 0.14 });
+  }
+
+  shot() {
+    this._noise({ dur: 0.11, gain: 0.07, type: 'bandpass', freq: 1900, freqEnd: 600, q: 1.4 });
+    this._tone({ freq: 420, freqEnd: 170, type: 'triangle', dur: 0.1, gain: 0.045 });
+  }
+
+  hunter() {
+    const base = 220 + Math.random() * 30;
+    this._tone({ freq: base, freqEnd: base * 1.25, type: 'sawtooth', dur: 0.32, gain: 0.02, attack: 0.05 });
+    this._tone({ freq: base * 1.5, type: 'sine', dur: 0.28, gain: 0.016, delay: 0.08 });
+  }
+
+  unlock() {
+    [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => {
+      this._tone({ freq: f, type: 'triangle', dur: 0.5, gain: 0.055, delay: i * 0.085 });
+    });
+    this._tone({ freq: 262, type: 'sine', dur: 0.9, gain: 0.05 });
+  }
+
+  // ------------------------------------------------------------------ new
+
+  hunterAim() {
+    this._tone({ freq: 880, freqEnd: 1240, type: 'triangle', dur: 0.14, gain: 0.028, attack: 0.01 });
+  }
+
+  snare() {
+    this._noise({ dur: 0.22, gain: 0.07, type: 'bandpass', freq: 1500, freqEnd: 700, q: 1.4 });
+    this._tone({ freq: 320, freqEnd: 150, type: 'triangle', dur: 0.18, gain: 0.04 });
+  }
+
+  hunterHorn() {
+    this._tone({ freq: 196, type: 'sawtooth', dur: 0.55, gain: 0.035, attack: 0.08 });
+    this._tone({ freq: 294, type: 'sawtooth', dur: 0.55, gain: 0.03, attack: 0.09, delay: 0.03 });
+    this._tone({ freq: 392, type: 'triangle', dur: 0.5, gain: 0.025, attack: 0.1, delay: 0.12 });
+    this._noise({ dur: 0.55, gain: 0.03, type: 'bandpass', freq: 900, q: 0.8, attack: 0.1 });
+  }
+
+  zombieHowl() {
+    this._tone({ freq: 118, freqEnd: 66, type: 'sawtooth', dur: 0.85, gain: 0.055, attack: 0.12 });
+    this._tone({ freq: 176, freqEnd: 104, type: 'triangle', dur: 0.7, gain: 0.035, attack: 0.16, delay: 0.06 });
+    this._noise({ dur: 0.8, gain: 0.045, type: 'lowpass', freq: 360, q: 0.7, attack: 0.15 });
+  }
+
+  bossEntry() {
+    // Low cinematic braam with a dissonant shimmer.
+    this._tone({ freq: 55, freqEnd: 48, type: 'sawtooth', dur: 1.9, gain: 0.11, attack: 0.22 });
+    this._tone({ freq: 82.4, freqEnd: 70, type: 'sawtooth', dur: 1.9, gain: 0.075, attack: 0.28 });
+    this._tone({ freq: 58, type: 'triangle', dur: 1.8, gain: 0.07, attack: 0.3 });
+    this._tone({ freq: 311, freqEnd: 277, type: 'sine', dur: 1.5, gain: 0.028, attack: 0.35 });
+    this._tone({ freq: 466, freqEnd: 415, type: 'sine', dur: 1.3, gain: 0.02, attack: 0.4 });
+    this._noise({ dur: 1.4, gain: 0.07, type: 'lowpass', freq: 420, freqEnd: 160, q: 0.6, attack: 0.25 });
+  }
+
+  bossShriek() {
+    this._tone({ freq: 420, freqEnd: 880, type: 'sawtooth', dur: 0.55, gain: 0.075, attack: 0.03 });
+    this._tone({ freq: 880, freqEnd: 330, type: 'sawtooth', dur: 0.7, gain: 0.055, attack: 0.04, delay: 0.18 });
+    this._tone({ freq: 1320, freqEnd: 660, type: 'triangle', dur: 0.6, gain: 0.03, attack: 0.05, delay: 0.08 });
+    this._tone({ freq: 72, freqEnd: 40, type: 'sine', dur: 0.8, gain: 0.14, attack: 0.02 });
+    this._noise({ dur: 0.7, gain: 0.09, type: 'bandpass', freq: 2400, freqEnd: 900, q: 1.1 });
+  }
+
+  bossDown() {
+    this._tone({ freq: 96, freqEnd: 32, type: 'sine', dur: 0.9, gain: 0.18 });
+    [392, 330, 262, 196].forEach((f, i) => this._tone({ freq: f, type: 'triangle', dur: 0.7, gain: 0.05, delay: i * 0.13 }));
+    [1047, 1319, 1568].forEach((f, i) => this._tone({ freq: f, type: 'sine', dur: 0.6, gain: 0.024, delay: 0.25 + i * 0.09 }));
+    this._noise({ dur: 0.9, gain: 0.08, type: 'lowpass', freq: 520, freqEnd: 120, q: 0.6 });
+  }
+
+  heartbeat() {
+    this._tone({ freq: 62, freqEnd: 42, type: 'sine', dur: 0.13, gain: 0.085, attack: 0.012 });
+    this._tone({ freq: 56, freqEnd: 38, type: 'sine', dur: 0.12, gain: 0.055, attack: 0.012, delay: 0.15 });
   }
 }
