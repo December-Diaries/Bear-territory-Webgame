@@ -4,18 +4,18 @@ import {
   dailyWildAnimals, FORMS, DEFAULT_FORMS, DNA_DROP_INFO, FACTIONS,
   HARPOON_FIRST_DAY, HARPOON_SECOND_DAY, DUSK_DURATION, MAX_FACTION_ROSTER,
   ALLY_EVOLVE_TRUST, MAX_XP, HUNTER_FAT_MAX, zombieTypePool,
-} from './config.js?v=20261222c';
-import { clamp, damp, dampAngle, easeOutCubic, rand, randInt, dist2D, TAU, weighted } from './utils.js?v=20261222c';
-import { World } from './world.js?v=20261222c';
-import { FX } from './fx.js?v=20261222c';
-import { AudioEngine } from './audio.js?v=20261222c';
-import { Input } from './input.js?v=20261222c';
-import { Player } from './bear.js?v=20261222c';
+} from './config.js?v=20261222d';
+import { clamp, damp, dampAngle, easeOutCubic, rand, randInt, dist2D, TAU, weighted } from './utils.js?v=20261222d';
+import { World } from './world.js?v=20261222d';
+import { FX } from './fx.js?v=20261222d';
+import { AudioEngine } from './audio.js?v=20261222d';
+import { Input } from './input.js?v=20261222d';
+import { Player } from './bear.js?v=20261222d';
 import {
   Zombie, Hunter, WildAnimal, Ally, Rabbit, Bird, NightDirector,
   Projectile, BambooWall, DnaPickup,
-} from './entities.js?v=20261222c';
-import { UI } from './ui.js?v=20261222c';
+} from './entities.js?v=20261222d';
+import { UI } from './ui.js?v=20261222d';
 
 const DAY_TITLES = [
   'The First Night',
@@ -51,7 +51,11 @@ export class Game {
     this.fx = new FX(this.scene, this.camera, this.renderer, document.getElementById('float-layer'));
     this.fx.resize(window.innerWidth, window.innerHeight);
     this.audio = new AudioEngine();
-    this.input = new Input(canvas, { onPause: () => this.onPauseKey() });
+    this.input = new Input(canvas, {
+      onPause: () => this.onPauseKey(),
+      // Losing pointer lock mid-game (Esc) opens the pause overlay.
+      onUnlock: () => this.onPointerUnlock(),
+    });
     this.ui = new UI(this);
     this.player = new Player(this);
 
@@ -213,14 +217,17 @@ export class Game {
     else if (this.state === 'paused') this.resume();
   }
 
+  onPointerUnlock() {
+    // Esc released the pointer while playing — show the pause overlay.
+    if (this.state === 'playing' && !this.cutscene) this.pause();
+  }
+
   // Whenever a clickable overlay appears (reward, defeat, victory, pause,
   // loadout, title), make sure the cursor is free and no mouse button/drag
   // state from gameplay is left hanging.
   releaseInputCapture() {
-    try {
-      if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
-    } catch { /* ignore */ }
     const input = this.input;
+    if (input) input.exitLock();
     if (!input) return;
     input.leftDown = false;
     input.dragging = false;
@@ -247,6 +254,8 @@ export class Game {
     this.state = 'playing';
     this.input.enabled = true;
     this.ui.hidePause();
+    // Re-capture the mouse for gameplay (called from the Resume click/key).
+    this.input.requestLock();
   }
 
   returnToMenu() {
@@ -395,6 +404,9 @@ export class Game {
     this.audio.startAmbient();
     this.input.enabled = true;
     this.state = 'playing';
+    // Called from the Enter the Night button click, so pointer lock is allowed
+    // to engage and hide the cursor for gameplay.
+    this.input.requestLock();
     this.startDay(this.pendingNextDay || 1);
   }
 

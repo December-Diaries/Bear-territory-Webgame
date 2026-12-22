@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Bearhold — Keeper of the Wilds</title>
-  <link rel="stylesheet" href="./styles.css?v=20261222c" />
+  <link rel="stylesheet" href="./styles.css?v=20261222d" />
   <script type="importmap">
     { "imports": { "three": "./vendor/three.module.js" } }
   </script>
@@ -118,7 +118,7 @@
       <div class="hud-bottom-right glass controls-card">
         <div class="panel-title">Controls</div>
         <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</div>
-        <div><kbd>Mouse drag</kbd> Orbit camera <span class="dim">(optional)</span></div>
+        <div><kbd>Mouse</kbd> Look around <span class="dim">· captured in play</span></div>
         <div><kbd>LMB</kbd>/<kbd>Space</kbd> Swipe <span class="dim">·</span> <kbd>RMB</kbd>/<kbd>F</kbd> Ability</div>
         <div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> Form slots <span class="dim">·</span> <kbd>Q</kbd> Cycle</div>
         <div><kbd>E</kbd> Soothe <span class="dim">·</span> <kbd>Z</kbd><kbd>X</kbd><kbd>C</kbd> Allies</div>
@@ -148,7 +148,7 @@
             <div><span class="mech-dot amber"></span> Zombies rot and surge in packs; their boss, The Harebinder, turns rabbits. Hunters sweep in as squads, aim telegraphed shots and lay snares.</div>
           </div>
           <button id="btn-start" class="btn-primary">Enter the Forest</button>
-          <div class="footnote"><kbd>WASD</kbd> to move · drag the mouse to orbit the camera · press <kbd>Esc</kbd> or <kbd>P</kbd> to pause.</div>
+          <div class="footnote"><kbd>WASD</kbd> to move · mouse looks around during play · <kbd>Esc</kbd> or <kbd>P</kbd> frees the cursor to pause.</div>
         </div>
       </div>
     </div>
@@ -196,7 +196,7 @@
         <h2>Paused</h2>
         <div class="pause-controls">
           <div><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd><span>Move relative to the camera — the bear turns smoothly toward where it walks</span></div>
-          <div><kbd>Mouse drag</kbd><span>Orbit the camera gently (optional; it follows the bear's position)</span></div>
+          <div><kbd>Mouse</kbd><span>Look around — the cursor is captured during play and freed automatically on menus</span></div>
           <div><kbd>LMB</kbd> / <kbd>Space</kbd><span>Claw swipe in the direction you face</span></div>
           <div><kbd>RMB</kbd> / <kbd>F</kbd><span>Form ability — 2 charges, chain forms for Combos</span></div>
           <div><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> / <kbd>Q</kbd><span>Switch to form Slot 1, 2, 3 (or cycle)</span></div>
@@ -247,6 +247,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261222c"></script>
+  <script type="module" src="./src/main.js?v=20261222d"></script>
 </body>
 </html>

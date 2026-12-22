@@ -32,7 +32,7 @@ shaker — is synthesised live with the Web Audio API after your first click.
 | Input | Action |
 | --- | --- |
 | `W A S D` / arrows | Move relative to the camera; the bear smoothly turns toward its travel direction |
-| Mouse drag | Optional free camera orbit; release to keep that view (no pointer lock or click-to-capture) |
+| Mouse | Look around during play (pointer-locked, cursor hidden; drag fallback if capture is blocked) |
 | Left click / `Space` / `J` | Claw swipe in the direction the bear is facing |
 | Right click / `F` / `K` | Form ability (2 charges; chain forms for Combos) |
 | `1` `2` `3` | Switch directly to Form Slot 1, 2, or 3 |
@@ -42,11 +42,13 @@ shaker — is synthesised live with the Web Audio API after your first click.
 | `P` / `Esc` | Pause (Resume, Restart run, or Return to Menu) |
 | `M` | Mute |
 
-> **Camera & controls:** there is no pointer lock or click-to-capture. `WASD` moves relative to
-> the camera and the bear smoothly turns toward its travel direction, so pressing `A/D` strafes
-> left/right without spinning the camera (no motion sickness). The camera follows the bear's
-> position automatically and can be orbited with an optional mouse drag. Holding the mouse
-> still while clicking swipes; dragging orbits the camera instead.
+> **Camera & controls:** during gameplay the pointer is locked to the scene — the cursor
+> disappears and moving the mouse rotates the camera freely. `WASD` moves relative to the
+> camera and the bear smoothly turns toward its travel direction, so `A/D` strafes without
+> the camera spinning on its own. Whenever a menu overlay opens (loadout, pause, reward,
+> victory, defeat, title) pointer lock is released so the cursor is free to click buttons;
+> Resume / Enter the Night re-captures it. Pressing `Esc` during play frees the cursor and
+> opens the pause menu. If pointer lock is blocked by the browser, click-drag orbits instead.
 
 ## The five forms
 
@@ -215,7 +217,7 @@ src/
                       lights, damage numbers, camera shake
   ui.js               HUD, loadout, form cards/charges, combo hint, toasts, banners
   audio.js            procedural Web Audio sound effects and ambient wind
-  input.js            keyboard + mouse; click to swipe, drag to orbit (no pointer lock)
+  input.js            keyboard + pointer-locked mouse-look in play (cursor freed on overlays)
   config.js           forms, combo table, factions, enemy stats, rewards, scaling
   utils.js            small math helpers
 ```
@@ -259,6 +261,8 @@ through to victory with no console errors.
 Latest pass verified: red aim line vs amber attack tracer colours, bolts spawning at the
 scout's weapon muzzle with recoil triggered, 3-hit boar poaching (alive after hit 1, poached
 after hit 3, hunter becomes well-fed), camera-relative WASD strafing with smooth bear turning
-and a stationary camera (no pointer lock, mouse drag orbit only), loadout click-form +
-press-1/2/3 slot assignment, slot swapping, slot-button assignment and matching HUD card
-order, and the north-up minimap canvas rendering with N/E/S/W labels.
+and no auto camera spin, pointer lock engaging on Enter the Night/Resume (cursor hidden, mouse
+movement rotates the camera) and releasing on every overlay (pause, reward, victory, defeat,
+loadout, title) so all buttons are clickable, loadout click-form + press-1/2/3 slot assignment,
+slot swapping, slot-button assignment and matching HUD card order, and the north-up minimap
+canvas rendering with N/E/S/W labels.
