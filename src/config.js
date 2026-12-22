@@ -1,4 +1,4 @@
-import { clamp, weighted, shuffle } from './utils.js?v=20261222h';
+import { clamp, weighted, shuffle } from './utils.js?v=20261222i';
 
 export const MAX_DAYS = 10;
 export const TERRITORY_RADIUS = 31.5;
@@ -445,68 +445,147 @@ export const ALLY_GUARDIAN_STAT_MULT = 1.32;
 export const TRUST_COLORS = ['#f0b565', '#f6d47a', '#ffe7a3', '#fff1c9', '#fff9e6'];
 
 // ---------------------------------------------------------------------------
-// Rewards — one random gift from the forest each dawn.
+// Dawn Marketman — choose one permanent boon each dawn, with rarities.
 // ---------------------------------------------------------------------------
 
+export const RARITIES = {
+  common: { id: 'common', name: 'Common', color: '#cfc8b8', weight: 56 },
+  rare: { id: 'rare', name: 'Rare', color: '#6fb7ff', weight: 28 },
+  epic: { id: 'epic', name: 'Epic', color: '#c58bff', weight: 12 },
+  legendary: { id: 'legendary', name: 'Legendary', color: '#ffc85c', weight: 4 },
+};
+
+export const RARITY_ORDER = ['common', 'rare', 'epic', 'legendary'];
+
+export const ALLY_ABILITIES = {
+  wolf: {
+    name: 'Pack Howl',
+    desc: 'Every 3 hits, howls: you and all allies gain +28% hit speed for 4.5s.',
+  },
+  boar: {
+    name: 'Boar Dash',
+    desc: 'Every 3 hits, charges through enemies, damaging and stunning everything in the path.',
+  },
+  elk: {
+    name: 'Antler Sweep',
+    desc: 'Every 4 hits, sweeps nearby enemies, stunning and knocking them back.',
+  },
+};
+
 export const REWARDS = [
+  // ---- Common
   {
-    id: 'honey', title: 'Wild Honey', icon: '🍯', color: '#f2be5c',
-    desc: '+10 max vitality and a full heal. Sticky, golden, worth it.',
+    id: 'honey', title: 'Wild Honey', rarity: 'common', color: '#f2be5c',
+    desc: 'Gift of Vitality: +10 max vitality and a full heal. Sticky, golden, worth it.',
     apply: (game) => {
       game.player.maxHp += 10;
       game.player.hp = game.player.maxHp;
     },
   },
   {
-    id: 'thickhide', title: 'Thick Hide', icon: '🛡️', color: '#c79a6b',
-    desc: '+20 max vitality and recover 25 health.',
+    id: 'thickhide', title: 'Thick Hide', rarity: 'common', color: '#c79a6b',
+    desc: 'Gift of Vitality: +20 max vitality and recover 25 health.',
     apply: (game) => {
       game.player.maxHp += 20;
       game.player.hp = Math.min(game.player.maxHp, game.player.hp + 25);
     },
   },
   {
-    id: 'claws', title: 'Honed Claws', icon: '🐾', color: '#e9a45c',
-    desc: '+12% swipe damage in every form.',
-    apply: (game) => { game.player.damageMult += 0.12; },
-  },
-  {
-    id: 'stride', title: 'Forest Stride', icon: '💨', color: '#a8d98a',
-    desc: '+8% movement speed in every form.',
+    id: 'stride', title: 'Forest Stride', rarity: 'common', color: '#a8d98a',
+    desc: 'Gift of the Hunt: +8% movement speed in every form.',
     apply: (game) => { game.player.speedMult += 0.08; },
   },
   {
-    id: 'breath', title: 'Deep Breath', icon: '🫁', color: '#9ad7c8',
-    desc: 'All form abilities recharge 15% faster, and you hold two charges.',
-    apply: (game) => { game.player.abilityCdMult = Math.max(0.45, game.player.abilityCdMult * 0.85); },
+    id: 'apple', title: 'Crisp Apple', rarity: 'common', color: '#e86a5c',
+    desc: 'Gift of Vitality: +10 max vitality and heal 25 health.',
+    apply: (game) => {
+      game.player.maxHp += 10;
+      game.player.heal(25);
+    },
   },
   {
-    id: 'harmony', title: 'Forest Harmony', icon: '🔁', color: '#bfe9ff',
-    desc: 'Combo window lasts 1.5s longer and Combo effects are 15% stronger.',
+    id: 'bread', title: 'Warm Bread', rarity: 'common', color: '#d9a45f',
+    desc: 'Gift of the Hunt: +14 max vitality and +5% swipe damage.',
+    apply: (game) => {
+      game.player.maxHp += 14;
+      game.player.damageMult += 0.05;
+    },
+  },
+
+  // ---- Rare
+  {
+    id: 'claws', title: 'Honed Claws', rarity: 'rare', color: '#e9a45c',
+    desc: 'Gift of the Hunt: +12% swipe damage in every form.',
+    apply: (game) => { game.player.damageMult += 0.12; },
+  },
+  {
+    id: 'harmony', title: 'Forest Harmony', rarity: 'rare', color: '#bfe9ff',
+    desc: 'Gift of Harmony: Combo window lasts 1.5s longer and Combos are 15% stronger.',
     apply: (game) => {
       game.player.comboWindowBonus += 1.5;
       game.player.comboPowerBonus += 0.15;
     },
   },
   {
-    id: 'quake', title: "Earthshaker's Fury", icon: '⛰️', color: '#d68a45',
-    desc: 'Quake Slam reaches 1.2m further and deals +18 damage.',
+    id: 'pelt', title: 'Iron Pelt', rarity: 'rare', color: '#b99a7a',
+    desc: 'Gift of Vitality: take 10% less damage from every source.',
+    apply: (game) => { game.player.resistBonus = Math.min(0.35, game.player.resistBonus + 0.1); },
+  },
+  {
+    id: 'regen', title: 'Slow Regrowth', rarity: 'rare', color: '#9ed58c',
+    desc: 'Gift of Vitality: regenerate 1.1 vitality per second through the night.',
+    apply: (game) => { game.player.regen += 1.1; },
+  },
+  {
+    id: 'salmon', title: 'Moonlit Salmon', rarity: 'rare', color: '#7fc7e8',
+    desc: 'Gift of Vitality: +5 max vitality and recover 60% of your maximum health.',
+    apply: (game) => {
+      game.player.maxHp += 5;
+      game.player.heal(Math.ceil(game.player.maxHp * 0.6));
+    },
+  },
+  {
+    id: 'lollipop', title: 'Swirl Lollipop', rarity: 'rare', color: '#f08bb8',
+    desc: 'Gift of the Hunt: +10% hit speed and +5% movement speed. Sweet and permanent.',
+    apply: (game) => {
+      game.player.attackSpeedMult += 0.10;
+      game.player.speedMult += 0.05;
+    },
+  },
+  {
+    id: 'trailmix', title: 'Trail Mix', rarity: 'rare', color: '#c9a56b',
+    desc: "Gift of Alliance: +10% ally damage and health, and heal 15 vitality.",
+    apply: (game) => {
+      game.allyBuff += 0.10;
+      game.player.heal(15);
+    },
+  },
+
+  // ---- Epic
+  {
+    id: 'breath', title: 'Deep Breath', rarity: 'epic', color: '#9ad7c8',
+    desc: 'Gift of the Hunt: all form abilities recharge 15% faster.',
+    apply: (game) => { game.player.abilityCdMult = Math.max(0.45, game.player.abilityCdMult * 0.85); },
+  },
+  {
+    id: 'quake', title: "Earthshaker's Fury", rarity: 'epic', color: '#d68a45',
+    desc: 'Gift of the Grizzly: Quake Slam reaches 1.2m further and deals +18 damage.',
     apply: (game) => {
       game.player.grizzlyRadiusBonus += 1.2;
       game.player.grizzlyDamageBonus += 18;
     },
   },
   {
-    id: 'frost', title: "Winter's Heart", icon: '❄️', color: '#8fd3ef',
-    desc: 'Glacial Roar freezes for +1.2s and its chill aura reaches 1.6m further.',
+    id: 'frost', title: "Winter's Heart", rarity: 'epic', color: '#8fd3ef',
+    desc: "Gift of the Polar: Glacial Roar freezes for +1.2s and its chill aura reaches 1.6m further.",
     apply: (game) => {
       game.player.polarFreezeBonus += 1.2;
       game.player.polarAuraBonus += 1.6;
     },
   },
   {
-    id: 'shadow', title: 'Nightstep', icon: '🌑', color: '#b595e8',
-    desc: 'Shadow Dash travels 2.5m further, strikes for +10, and recovers faster.',
+    id: 'shadow', title: 'Nightstep', rarity: 'epic', color: '#b595e8',
+    desc: 'Gift of the Black Bear: Shadow Dash travels 2.5m further, strikes for +10, and recovers faster.',
     apply: (game) => {
       game.player.blackDashBonus += 2.5;
       game.player.blackDamageBonus += 10;
@@ -514,8 +593,8 @@ export const REWARDS = [
     },
   },
   {
-    id: 'bamboo', title: 'Bamboo Heart', icon: '🎋', color: '#a8e08a',
-    desc: 'Bamboo Grove reaches 0.8m further, heals 25% more and its stalks are tougher.',
+    id: 'bamboo', title: 'Bamboo Heart', rarity: 'epic', color: '#a8e08a',
+    desc: 'Gift of the Panda: Bamboo Grove reaches 0.8m further, heals 25% more and its stalks are tougher.',
     apply: (game) => {
       game.player.pandaRadiusBonus += 0.8;
       game.player.pandaHealMult += 0.25;
@@ -523,37 +602,77 @@ export const REWARDS = [
     },
   },
   {
-    id: 'lullaby', title: 'Lullaby', icon: '🌙', color: '#ffc07a',
-    desc: 'Drowsy Haze lasts 1.5s longer and reaches 1.2m further.',
+    id: 'lullaby', title: 'Lullaby', rarity: 'epic', color: '#ffc07a',
+    desc: "Gift of the Sloth Bear: Drowsy Haze lasts 1.5s longer and reaches 1.2m further.",
     apply: (game) => {
       game.player.slothDurationBonus += 1.5;
       game.player.slothRadiusBonus += 1.2;
     },
   },
   {
-    id: 'blessing', title: "Forest's Blessing", icon: '🌿', color: '#93cf86',
-    desc: 'Your animal allies gain +20% damage and +15% health.',
+    id: 'blessing', title: "Forest's Blessing", rarity: 'epic', color: '#93cf86',
+    desc: 'Gift of Alliance: all animal allies gain +20% damage and +15% health.',
     apply: (game) => { game.allyBuff += 0.2; },
   },
   {
-    id: 'pelt', title: 'Iron Pelt', icon: '🪵', color: '#b99a7a',
-    desc: 'Take 10% less damage from every source.',
-    apply: (game) => { game.player.resistBonus = Math.min(0.35, game.player.resistBonus + 0.1); },
-  },
-  {
-    id: 'regen', title: 'Slow Regrowth', icon: '🌱', color: '#9ed58c',
-    desc: 'Regenerate 1.1 vitality per second through the night.',
-    apply: (game) => { game.player.regen += 1.1; },
-  },
-  {
-    id: 'salmon', title: 'Moonlit Salmon', icon: '🐟', color: '#7fc7e8',
-    desc: '+5 max vitality and recover 60% of your maximum health.',
+    id: 'sunglasses', title: 'Cool Sunglasses', rarity: 'epic', color: '#8c7bff',
+    desc: 'Epic boon: heal 10 vitality every 10 seconds, permanently.',
     apply: (game) => {
-      game.player.maxHp += 5;
-      game.player.hp = Math.min(game.player.maxHp, game.player.hp + Math.ceil(game.player.maxHp * 0.6));
+      const p = game.player;
+      p.healEvery = 10;
+      p.healEveryAmount += 10;
+      if (p.healEveryTimer <= 0) p.healEveryTimer = 10;
+    },
+  },
+
+  // ---- Legendary
+  {
+    id: 'goldenlollipop', title: 'Golden Lollipop', rarity: 'legendary', color: '#ffd166',
+    desc: 'Legendary boon: +18% hit speed, +12% swipe damage and +10 max vitality.',
+    apply: (game) => {
+      const p = game.player;
+      p.attackSpeedMult += 0.18;
+      p.damageMult += 0.12;
+      p.maxHp += 10;
+      p.heal(10);
+    },
+  },
+  {
+    id: 'moonstone', title: 'Moonstone Charm', rarity: 'legendary', color: '#9fe4ff',
+    desc: 'Legendary boon: all form abilities recharge 25% faster and +20 max vitality.',
+    apply: (game) => {
+      const p = game.player;
+      p.abilityCdMult = Math.max(0.4, p.abilityCdMult * 0.75);
+      p.maxHp += 20;
+      p.heal(20);
     },
   },
 ];
+
+/**
+ * Roll three distinct items for the dawn Marketman, weighted by rarity
+ * (better odds as the nights go on).
+ */
+export function rollMarketOffers(day = 1, count = 3) {
+  const luck = 1 + Math.max(0, day - 1) * 0.055;
+  const weightFor = (item) => {
+    const r = RARITIES[item.rarity] || RARITIES.common;
+    if (item.rarity === 'common') return r.weight;
+    return r.weight * luck;
+  };
+  const pool = [...REWARDS];
+  const offers = [];
+  while (offers.length < count && pool.length > 0) {
+    const item = weighted(pool.map((it) => [it, weightFor(it)]));
+    offers.push(item);
+    pool.splice(pool.indexOf(item), 1);
+  }
+  return offers;
+}
+
+export function rollReward() {
+  return REWARDS[Math.floor(Math.random() * REWARDS.length)];
+}
 
 // ---------------------------------------------------------------------------
 // Wild animal spawning
@@ -574,8 +693,4 @@ export function dailyWildAnimals(day) {
   const secondChance = day <= 2 ? 0.5 : clamp(0.46 - (day - 2) * 0.045, 0.1, 0.46);
   if (Math.random() < secondChance) list.push(weighted(pool));
   return list;
-}
-
-export function rollReward() {
-  return REWARDS[Math.floor(Math.random() * REWARDS.length)];
 }

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Bearhold — Keeper of the Wilds</title>
-  <link rel="stylesheet" href="./styles.css?v=20261222h" />
+  <link rel="stylesheet" href="./styles.css?v=20261222i" />
   <script type="importmap">
     { "imports": { "three": "./vendor/three.module.js" } }
   </script>
@@ -145,7 +145,8 @@
             <div><span class="mech-dot green"></span> Pick 3 forms each night. Chain different abilities for Combos — repeating one form is strained.</div>
             <div><span class="mech-dot purple"></span> Hunters fire straight bolts you can sidestep. They poach wildlife too — a fed hunter returns fatter the next night.</div>
             <div><span class="mech-dot purple"></span> Poachers carry Panda and Sloth Bear DNA. Defeat them, collect the sample and unlock new forms.</div>
-            <div><span class="mech-dot amber"></span> Zombies rot and surge in packs; their boss, The Harebinder, turns rabbits. Hunters sweep in as squads, aim telegraphed shots and lay snares.</div>
+            <div><span class="mech-dot amber"></span> Zombies rot and surge in packs; their boss, The Harebinder, throws infected hares. Hunters sweep in as squads, aim telegraphed shots and lay snares.</div>
+            <div><span class="mech-dot green"></span> At each dawn the Marketman sells three permanent boons of Common to Legendary rarity — pick one. In Aggression your wolf howls, boar dashes and elk sweeps every few hits.</div>
           </div>
           <button id="btn-start" class="btn-primary">Enter the Forest</button>
           <div class="footnote"><kbd>WASD</kbd> to move · mouse looks around during play · <kbd>Esc</kbd> or <kbd>P</kbd> frees the cursor to pause.</div>
@@ -171,21 +172,20 @@
       </div>
     </div>
 
-    <!-- ===================== REWARD ===================== -->
+    <!-- ===================== DAWN MARKETMAN ===================== -->
     <div id="overlay-reward" class="overlay overlay-dim hidden">
-      <div class="reward-wrap glass-strong">
-        <div class="eyebrow" id="reward-eyebrow">Dawn breaks</div>
-        <div class="reward-card" id="reward-card">
-          <div class="reward-icon" id="reward-icon">🍯</div>
-          <div class="reward-body">
-            <div class="reward-kicker">The forest offers a gift</div>
-            <h2 id="reward-title">Wild Honey</h2>
-            <p id="reward-desc"></p>
-            <div class="reward-tag" id="reward-tag"></div>
+      <div class="market-wrap glass-strong">
+        <div class="market-head">
+          <div class="market-avatar" id="market-avatar" aria-hidden="true"></div>
+          <div class="market-headtext">
+            <div class="eyebrow" id="reward-eyebrow">Dawn breaks — Night 1 survived</div>
+            <h2 id="market-title">The Marketman Arrives</h2>
+            <p class="market-sub" id="market-sub">"Dawn's wares, fresh for the road. Pick one — it stays with you."</p>
           </div>
         </div>
+        <div id="market-offers" class="market-offers" role="group" aria-label="Dawn market offers"></div>
         <div id="reward-allies" class="reward-allies"></div>
-        <button id="btn-reward" class="btn-primary">Continue to Night 2</button>
+        <button id="btn-reward" class="btn-primary" disabled>Choose a boon to continue</button>
       </div>
     </div>
 
@@ -221,6 +221,7 @@
         <div class="stats-grid" id="defeat-stats"></div>
         <div class="modal-actions">
           <button id="btn-defeat-restart" class="btn-primary">Rise Again</button>
+          <button id="btn-defeat-menu" class="btn-ghost">Return to Menu</button>
         </div>
       </div>
     </div>
@@ -242,11 +243,12 @@
         </div>
         <div class="modal-actions">
           <button id="btn-victory-restart" class="btn-primary">Begin a New Run</button>
+          <button id="btn-victory-menu" class="btn-ghost">Return to Menu</button>
         </div>
       </div>
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261222h"></script>
+  <script type="module" src="./src/main.js?v=20261222i"></script>
 </body>
 </html>

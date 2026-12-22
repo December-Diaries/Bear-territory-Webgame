@@ -7,15 +7,15 @@ import {
   HARPOON_CARRIER_CHANCE, NIGHT_DURATION, MAX_FACTION_ROSTER,
   HUNTER_FAT_MAX, HUNTER_FAT_HP_MULT, HUNTER_FAT_DMG_MULT, HUNTER_FAT_SPEED_MULT,
   zombieTypePool, hunterTypePool, DNA_DROP_INFO,
-} from './config.js?v=20261222h';
+} from './config.js?v=20261222i';
 import {
   createHumanoidZombie, createHumanoidZombieBoss, createHumanoidHunter,
   createQuadruped, createBird, createBambooStalk, createDnaPickupModel,
   makeBar, makeLabel, disposeObject,
-} from './models.js?v=20261222h';
+} from './models.js?v=20261222i';
 import {
   TAU, clamp, lerp, damp, dampAngle, dist2D, rand, easeOutCubic, weighted, choice,
-} from './utils.js?v=20261222h';
+} from './utils.js?v=20261222i';
 
 const ICE_GEO = new THREE.IcosahedronGeometry(1, 0);
 ICE_GEO.userData.shared = true;
@@ -113,6 +113,8 @@ export class Enemy {
     // Faction-specific timers: zombie bosses shriek for their warren, hunters
     // aim telegraphed shots and trappers lob snares.
     this.warrenCooldown = def.summonInterval ? rand(2.4, 4.0) : 0;
+    this.hurlCooldown = def.boss ? rand(2.8, 4.5) : 0;
+    this.launch = null;
     this.aimCast = null;
     this.aimMesh = null;
     this.recoil = 0;
@@ -178,6 +180,7 @@ export class Enemy {
     this.yaw = Math.random() * TAU;
     this.group.rotation.y = this.yaw;
     this.frontWidth = 0;
+    this.hurlTargetLogged = false;
 
     this.freezeTimer = 0;
     this.stunTimer = 0;
@@ -569,6 +572,52 @@ export class Enemy {
     const g = this.game;
     const p = this.group.position;
 
+    // ----- hurled hares in flight (ballistic arc from the boss to the bear)
+    if (this.launch) {
+      const L = this.launch;
+      if (L.delay > 0) {
+        L.delay -= dt;
+        return;
+      }
+      L.t += dt;
+      const prog = clamp(L.t / L.dur, 0, 1);
+      p.x = lerp(L.fromX, L.toX, prog);
+      p.z = lerp(L.fromZ, L.toZ, prog);
+      p.y = Math.max(0, lerp(L.fromY, 0, prog) + Math.sin(prog * Math.PI) * L.arc);
+      this.yaw = L.yaw;
+      this.group.rotation.set(prog * Math.PI * 2 * L.spin, L.yaw, 0);
+      this.model.update(dt, time, { moving: true });
+      L.trailTimer -= dt;
+      if (L.trailTimer <= 0) {
+        L.trailTimer = 0.05;
+        g.fx.burst(
+          { x: p.x, y: p.y + 0.25, z: p.z },
+          { count: 2, color: 0xcf6dff, color2: 0xa8ff6b, speed: 0.9, life: 0.4, size: 0.22, gravity: -1.4, up: 0.1, radius: 0.12 },
+        );
+      }
+      if (prog >= 1) {
+        p.y = 0;
+        this.launch = null;
+        this.group.rotation.set(0, this.yaw, 0);
+        this.group.scale.setScalar(1);
+        this.spawnT = 1;
+        g.fx.ring({ x: p.x, z: p.z }, { color: 0xcf6dff, from: 0.3, to: 1.9, duration: 0.38, opacity: 0.85 });
+        g.fx.burst(
+          { x: p.x, y: 0.35, z: p.z },
+          { count: 16, color: 0xcf6dff, color2: 0xa8ff6b, speed: 3.2, life: 0.55, size: 0.26, gravity: -1.5, up: 0.8, radius: 0.35 },
+        );
+        g.fx.shake(0.16);
+        g.audio.hit();
+        const pl = g.player;
+        if (pl && pl.alive && dist2D(p.x, p.z, pl.group.position.x, pl.group.position.z) < 1.9) {
+          pl.takeDamage(this.damage * 0.55, this);
+        }
+        this.attackTimer = rand(0.25, 0.55);
+      }
+      this._updateBillboards(camera, false, false);
+      return;
+    }
+
     // ----- retreat at dawn
     if (this.retreating || g.dayEnding) {
       this.retreating = true;
@@ -664,11 +713,21 @@ export class Enemy {
       return;
     }
 
-    // zombie boss periodically calls the warren
+    // zombie boss periodically calls the warren and hurls infected hares
     if (this.isBoss && canAct) {
       this.warrenCooldown -= dt * (drowsy ? 0.55 : 1);
       if (this.warrenCooldown <= 0) {
         this.performWarrenShriek(g);
+      }
+      if (this.target && this.target.alive) {
+        this.hurlCooldown -= dt * (drowsy ? 0.6 : 1);
+        if (this.hurlCooldown <= 0) {
+          this.hurlCooldown = rand(5.6, 7.6);
+          this.attackAnimDur = 0.5;
+          this.attackAnim = 0.5;
+          const count = (this.xp >= 2 || g.day >= 8) ? 2 : 1;
+          g.throwBossHares(this, count);
+        }
       }
     }
 
@@ -1531,6 +1590,8 @@ export class Ally {
     this.lastMode = 'aggression';
     this.lastTargetMode = 'aggression';
     this.rootTimer = 0;
+    this.abilityHits = 0;
+    this.dash = null;
   }
 
   get x() { return this.group.position.x; }
@@ -1630,6 +1691,7 @@ export class Ally {
 
     // snared allies are rooted briefly, like the bear
     if (this.rootTimer > 0) {
+      this.dash = null;
       this.group.rotation.y = this.yaw;
       this.model.update(dt, time, { moving: false });
       this.ringMat.opacity = (this.evolved ? 0.44 : 0.3) + Math.sin(time * 2.2 + this.trust) * 0.09;
@@ -1658,7 +1720,50 @@ export class Ally {
 
     let moving = false;
 
-    if (mode === 'flee') {
+    // ---- Boar Dash: short damaging charge through enemies -----------------
+    if (this.dash) {
+      const d = this.dash;
+      d.t += dt;
+      const prog = clamp(d.t / d.dur, 0, 1);
+      const e = easeOutCubic(prog);
+      pos.x = lerp(d.fromX, d.toX, e);
+      pos.z = lerp(d.fromZ, d.toZ, e);
+      this.yaw = d.yaw;
+      this.group.rotation.y = this.yaw;
+      moving = true;
+      d.trailTimer -= dt;
+      if (d.trailTimer <= 0) {
+        d.trailTimer = 0.03;
+        g.fx.burst(
+          { x: pos.x, y: 0.35, z: pos.z },
+          { count: 2, color: 0xffcf8a, color2: 0xd9a05c, speed: 1.4, life: 0.35, size: 0.22, gravity: 0.2, up: 0.5, radius: 0.25, drag: 1.5 },
+        );
+      }
+      for (const e2 of [...g.enemies]) {
+        if (!e2.alive || d.hit.has(e2)) continue;
+        const edx = e2.x - pos.x;
+        const edz = e2.z - pos.z;
+        const ed = Math.hypot(edx, edz) || 0.001;
+        if (ed > 1.55 + (e2.radius || 0.5)) continue;
+        d.hit.add(e2);
+        e2.takeDamage(d.damage, {
+          knockback: 2.2,
+          stun: 0.35,
+          dirX: edx / ed,
+          dirZ: edz / ed,
+        });
+        g.fx.ring({ x: e2.x, z: e2.z }, { color: 0xffcf8a, from: 0.25, to: 1.6, duration: 0.3, opacity: 0.8 });
+        g.fx.burst(
+          { x: e2.x, y: (e2.height || 1.5) * 0.55, z: e2.z },
+          { count: 8, color: 0xffcf8a, color2: 0xfff3cf, speed: 3.6, life: 0.35, size: 0.24, gravity: -3, up: 0.8, radius: 0.35 },
+        );
+        g.audio.hit();
+      }
+      if (prog >= 1) {
+        this.dash = null;
+        g.fx.ring({ x: pos.x, z: pos.z }, { color: 0xd9a05c, from: 0.3, to: 1.5, duration: 0.28, opacity: 0.55 });
+      }
+    } else if (mode === 'flee') {
       let rx = 0;
       let rz = 0;
       let threatened = false;
@@ -1740,7 +1845,8 @@ export class Ally {
           pos.z += (dz / dist) * sp * dt;
           moving = true;
         } else if (this.attackTimer <= 0) {
-          this.attackTimer = this.cooldown * rand(0.9, 1.1);
+          const haste = g.hasteTimer > 0 ? (g.hasteMult || 1.28) : 1;
+          this.attackTimer = this.cooldown * rand(0.9, 1.1) / haste;
           this.attackAnim = this.attackAnimDur;
           target.takeDamage(this.damage, {
             knockback: 0.7,
@@ -1753,6 +1859,7 @@ export class Ally {
             { count: 4, color: 0xf6d47a, color2: 0xfff3cf, speed: 3, life: 0.3, size: 0.2, gravity: -3, up: 0.5, radius: 0.3 },
           );
           g.audio.hit();
+          this._onAbilityHit(target);
         }
         this.yaw = dampAngle(this.yaw, Math.atan2(dx, dz), 9, dt);
       } else if (dist > 1.4) {
@@ -1810,6 +1917,32 @@ export class Ally {
     this.ringMat.opacity = (this.evolved ? 0.44 : 0.3) + Math.sin(time * 2.2 + this.trust) * 0.09;
 
     this._updateBillboards(camera);
+  }
+
+  _onAbilityHit(target) {
+    const g = this.game;
+    this.abilityHits += 1;
+    if (this.species === 'wolf') {
+      // Wolf: every 3 hits lands a Pack Howl that speeds up the whole party.
+      if (this.abilityHits >= 3) {
+        this.abilityHits = 0;
+        g.triggerWolfHowl(this);
+      }
+    } else if (this.species === 'boar') {
+      // Boar: every 3 hits charges through the target and anything in the way.
+      if (this.abilityHits >= 3 && !this.dash) {
+        this.abilityHits = 0;
+        const tgt = target && target.alive ? target : this.target;
+        g.triggerBoarDash(this, tgt);
+      }
+    } else if (this.species === 'elk') {
+      // Elk: every 4 hits sweeps nearby enemies, stunning and knocking back.
+      if (this.abilityHits >= 4) {
+        this.abilityHits = 0;
+        const tgt = target && target.alive ? target : this.target;
+        g.triggerElkSweep(this, tgt);
+      }
+    }
   }
 
   _updateBillboards(camera) {

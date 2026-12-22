@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import { BearModel } from './models.js?v=20261222h';
+import { BearModel } from './models.js?v=20261222i';
 import {
   FORMS, FORM_ORDER, DEFAULT_FORMS, TERRITORY_RADIUS,
   ABILITY_MAX_CHARGES, COMBO_WINDOW, SAME_FORM_STRAIN_WINDOW, COMBO_STRAIN_MULT,
   COMBOS, comboKey,
-} from './config.js?v=20261222h';
+} from './config.js?v=20261222i';
 import {
   TAU, clamp, lerp, damp, dampAngle, angleDiff, dist2D, rand, easeOutCubic,
-} from './utils.js?v=20261222h';
+} from './utils.js?v=20261222i';
 
 export class Player {
   constructor(game) {
@@ -50,9 +50,14 @@ export class Player {
     this.hp = 100;
     this.damageMult = 1;
     this.speedMult = 1;
+    this.attackSpeedMult = 1;
     this.abilityCdMult = 1;
     this.resistBonus = 0;
     this.regen = 0;
+    // Marketman boon: periodic heal (e.g. Sunglasses: +10 HP every 10s).
+    this.healEvery = 0;
+    this.healEveryAmount = 0;
+    this.healEveryTimer = 0;
 
     this.grizzlyRadiusBonus = 0;
     this.grizzlyDamageBonus = 0;
@@ -144,6 +149,8 @@ export class Player {
     this.rootTimer = 0;
     this.rotTimer = 0;
     this.rotDps = 0;
+    this.healEveryTimer = this.healEvery > 0 ? this.healEvery : 0;
+    this.hasteFxTimer = 0;
   }
 
   // ======================================================================
@@ -412,8 +419,12 @@ export class Player {
     // Swipe in the direction the bear is already facing. Attacking while
     // standing still must never snap the bear toward the camera.
 
-    this.attackTimer = form.attackCooldown;
-    this.attackAnimDur = Math.min(0.34, form.attackCooldown * 0.85);
+    // Permanent hit-speed boons and the wolf's Pack Howl shorten the gap
+    // between swipes.
+    const hasteMult = g.hasteTimer > 0 ? (g.hasteMult || 1.28) : 1;
+    const cd = form.attackCooldown / Math.max(0.2, this.attackSpeedMult * hasteMult);
+    this.attackTimer = cd;
+    this.attackAnimDur = Math.min(0.34, cd * 0.85);
     this.attackAnimT = this.attackAnimDur;
 
     g.audio.attack(this.formId);
@@ -924,6 +935,16 @@ export class Player {
     if (this.regen > 0 && this.hp < this.maxHp) {
       this.hp = Math.min(this.maxHp, this.hp + this.regen * dt);
     }
+    if (this.healEvery > 0) {
+      this.healEveryTimer -= dt;
+      if (this.healEveryTimer <= 0) {
+        this.healEveryTimer = this.healEvery;
+        if (this.hp < this.maxHp) {
+          this.heal(this.healEveryAmount);
+          g.fx.sparkle({ x: pos.x, y: 1.25, z: pos.z }, 0x8c7bff, 3);
+        }
+      }
+    }
     if (this.rootTimer > 0) this.rootTimer = Math.max(0, this.rootTimer - dt);
     if (this.rotTimer > 0) {
       this.rotTimer = Math.max(0, this.rotTimer - dt);
@@ -1156,6 +1177,20 @@ export class Player {
           life: 0.75, size: 0.19, gravity: 0.3, up: 0.35, radius: 0.1, drag: 0.8,
         });
       }
+    }
+
+    // ---- Pack Howl haste shimmer
+    if (g.hasteTimer > 0) {
+      this.hasteFxTimer -= dt;
+      if (this.hasteFxTimer <= 0) {
+        this.hasteFxTimer = 0.11;
+        g.fx.burst(
+          { x: pos.x + rand(-0.65, 0.65), y: rand(0.35, 1.75), z: pos.z + rand(-0.65, 0.65) },
+          { count: 1, color: 0xffe08a, color2: 0xfff6d8, speed: 0.55, speedMin: 0.1, life: 0.55, size: 0.16, gravity: -0.3, up: 0.5, radius: 0.1, drag: 0.8 },
+        );
+      }
+    } else {
+      this.hasteFxTimer = 0;
     }
 
     // ---- polar aura ring

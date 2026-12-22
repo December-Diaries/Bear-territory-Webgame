@@ -3,21 +3,21 @@ import {
   MAX_DAYS, MAX_TRUST, ANIMALS, ALLY_NAMES, REWARDS, TERRITORY_RADIUS,
   dailyWildAnimals, FORMS, DEFAULT_FORMS, DNA_DROP_INFO, FACTIONS,
   HARPOON_FIRST_DAY, HARPOON_SECOND_DAY, DUSK_DURATION, MAX_FACTION_ROSTER,
-  ALLY_EVOLVE_TRUST, MAX_XP, HUNTER_FAT_MAX, zombieTypePool,
-} from './config.js?v=20261222h';
+  ALLY_EVOLVE_TRUST, MAX_XP, HUNTER_FAT_MAX, zombieTypePool, rollMarketOffers,
+} from './config.js?v=20261222i';
 import {
   clamp, damp, dampAngle, easeOutCubic, lerp, smoothstep, rand, randInt, dist2D, TAU, weighted,
-} from './utils.js?v=20261222h';
-import { World } from './world.js?v=20261222h';
-import { FX } from './fx.js?v=20261222h';
-import { AudioEngine } from './audio.js?v=20261222h';
-import { Input } from './input.js?v=20261222h';
-import { Player } from './bear.js?v=20261222h';
+} from './utils.js?v=20261222i';
+import { World } from './world.js?v=20261222i';
+import { FX } from './fx.js?v=20261222i';
+import { AudioEngine } from './audio.js?v=20261222i';
+import { Input } from './input.js?v=20261222i';
+import { Player } from './bear.js?v=20261222i';
 import {
   Zombie, Hunter, WildAnimal, Ally, Rabbit, Bird, NightDirector,
   Projectile, BambooWall, DnaPickup,
-} from './entities.js?v=20261222h';
-import { UI } from './ui.js?v=20261222h';
+} from './entities.js?v=20261222i';
+import { UI } from './ui.js?v=20261222i';
 
 const DAY_TITLES = [
   'The First Night',
@@ -96,6 +96,10 @@ export class Game {
     this.nextRosterId = 1;
     this.rewardsTaken = [];
     this.pendingReward = null;
+    this.marketOffers = [];
+    this.hasteTimer = 0;
+    this.hasteMult = 1.28;
+    this._howlToastAt = -99;
     this.stats = { kills: 0, zombiesKilled: 0, huntersKilled: 0, saved: 0, days: 0, combos: 0, dna: 0 };
 
     // ---- camera
@@ -168,6 +172,11 @@ export class Game {
   uiClickReward() {
     this.audio.click();
     this.continueAfterReward();
+  }
+
+  uiClickMarketOffer(index) {
+    this.audio.init();
+    this.chooseMarketOffer(index);
   }
 
   uiClickLoadoutConfirm(forms) {
@@ -270,6 +279,9 @@ export class Game {
     this.cutscene = null;
     this.activeBoss = null;
     this.cameraReturn = 0;
+    this.marketOffers = [];
+    this.pendingReward = null;
+    this.hasteTimer = 0;
     this.ui.hideCutscene();
     this.ui.hideBossBar();
     this.audio.duckMusic(1);
@@ -344,6 +356,9 @@ export class Game {
     this.nextRosterId = 1;
     this.rewardsTaken = [];
     this.pendingReward = null;
+    this.marketOffers = [];
+    this.hasteTimer = 0;
+    this._howlToastAt = -99;
     this.lastSurvivorNotes = [];
     this.stats = { kills: 0, zombiesKilled: 0, huntersKilled: 0, saved: 0, days: 0, combos: 0, dna: 0 };
     this.dayEnding = false;
@@ -422,6 +437,7 @@ export class Game {
     this.activeBoss = null;
     this.cameraReturn = 0;
     this.heartbeatTimer = 0.3;
+    this.hasteTimer = 0;
     this.cameraYaw = this.player.facing + Math.PI;
     this.ui.hideCutscene();
     this.ui.hideBossBar();
@@ -814,6 +830,106 @@ export class Game {
   }
 
   // ======================================================================
+  // Ally abilities (triggered by landing hits)
+  // ======================================================================
+
+  getHasteMult() {
+    return this.hasteTimer > 0 ? this.hasteMult : 1;
+  }
+
+  triggerWolfHowl(ally) {
+    this.hasteTimer = Math.max(this.hasteTimer, 4.5);
+    this.hasteMult = 1.28;
+    const ap = ally.group.position;
+    const pp = this.player.group.position;
+    this.fx.ring({ x: ap.x, z: ap.z }, { color: 0xffe08a, from: 0.4, to: 3.6, duration: 0.5, opacity: 0.85 });
+    this.fx.ring({ x: pp.x, z: pp.z }, { color: 0xffe08a, from: 0.35, to: 3.2, duration: 0.55, opacity: 0.7 });
+    this.fx.burst(
+      { x: ap.x, y: ally.height * 0.8, z: ap.z },
+      { count: 18, color: 0xffe08a, color2: 0xfff6d8, speed: 3.4, life: 0.6, size: 0.26, gravity: -0.4, up: 1.0, radius: 0.5 },
+    );
+    this.fx.damageText({ x: ap.x, y: ally.height + 0.55, z: ap.z }, 'HOWL!', 'crit', true);
+    this.audio.wolfHowl();
+    if (this.time - (this._howlToastAt ?? -99) > 4) {
+      this._howlToastAt = this.time;
+      this.ui.toast('Wolf howl — you and all allies strike 28% faster!', 'gold', 2.4);
+    }
+  }
+
+  triggerBoarDash(ally, target) {
+    const pos = ally.group.position;
+    let tx = target?.group?.position?.x ?? null;
+    let tz = target?.group?.position?.z ?? null;
+    if (tx === null || tz === null) {
+      let best = null;
+      let bestD = 12;
+      for (const e of this.enemies) {
+        if (!e.alive) continue;
+        const d = dist2D(pos.x, pos.z, e.x, e.z);
+        if (d < bestD) { bestD = d; best = e; }
+      }
+      if (best) { tx = best.x; tz = best.z; }
+    }
+    let dx = tx === null ? Math.sin(ally.yaw) : tx - pos.x;
+    let dz = tz === null ? Math.cos(ally.yaw) : tz - pos.z;
+    let dist = Math.hypot(dx, dz);
+    if (dist < 0.05) { dx = Math.sin(ally.yaw); dz = Math.cos(ally.yaw); dist = 1; }
+    const nx = dx / dist;
+    const nz = dz / dist;
+    const travel = Math.min(7.5, Math.max(3.4, dist + 1.6));
+    let toX = pos.x + nx * travel;
+    let toZ = pos.z + nz * travel;
+    const rr = Math.hypot(toX, toZ);
+    const lim = TERRITORY_RADIUS - 1.5;
+    if (rr > lim) { toX *= lim / rr; toZ *= lim / rr; }
+    ally.dash = {
+      t: 0,
+      dur: Math.min(0.44, Math.max(0.22, travel / 22)),
+      fromX: pos.x,
+      fromZ: pos.z,
+      toX,
+      toZ,
+      yaw: Math.atan2(nx, nz),
+      damage: ally.damage * 1.35,
+      hit: new Set(),
+      trailTimer: 0,
+    };
+    ally.yaw = ally.dash.yaw;
+    ally.attackAnimDur = 0.34;
+    ally.attackAnim = 0.34;
+    this.fx.ring({ x: pos.x, z: pos.z }, { color: 0xffcf8a, from: 0.35, to: 2.0, duration: 0.3, opacity: 0.85 });
+    this.fx.burst(
+      { x: pos.x, y: ally.height * 0.5, z: pos.z },
+      { count: 12, color: 0xffcf8a, color2: 0xd9a05c, speed: 2.8, life: 0.45, size: 0.24, gravity: -1.2, up: 0.5, radius: 0.35 },
+    );
+    this.fx.damageText({ x: pos.x, y: ally.height + 0.45, z: pos.z }, 'DASH!', 'crit');
+    this.audio.boarDash();
+  }
+
+  triggerElkSweep(ally, target) {
+    const cx = target && target.alive ? target.x : ally.x;
+    const cz = target && target.alive ? target.z : ally.z;
+    this.fx.ring({ x: cx, z: cz }, { color: 0xffe0b0, from: 0.4, to: 3.1, duration: 0.4, opacity: 0.85 });
+    this.fx.ring({ x: cx, z: cz }, { color: 0xffffff, from: 0.2, to: 1.8, duration: 0.32, opacity: 0.6 });
+    this.fx.burst(
+      { x: cx, y: 0.7, z: cz },
+      { count: 20, color: 0xffe0b0, color2: 0xd9b07a, speed: 4.6, life: 0.5, size: 0.28, gravity: -1.2, up: 0.9, radius: 0.6 },
+    );
+    this.fx.shake(0.18);
+    this.fx.damageText({ x: cx, y: 2.0, z: cz }, 'SWEEP!', 'crit');
+    this.audio.elkSweep();
+    for (const e of [...this.enemies]) {
+      if (!e.alive) continue;
+      const d = dist2D(cx, cz, e.x, e.z);
+      if (d > 2.9 + (e.radius || 0.5)) continue;
+      const dx = e.x - cx;
+      const dz = e.z - cz;
+      const dl = Math.hypot(dx, dz) || 1;
+      e.takeDamage(ally.damage * 0.9, { knockback: 2.3, stun: 0.65, dirX: dx / dl, dirZ: dz / dl });
+    }
+  }
+
+  // ======================================================================
   // Zombie Boss: The Harebinder
   // ======================================================================
 
@@ -1044,6 +1160,14 @@ export class Game {
       this.cameraReturn = 0.9;
       this.input.enabled = true;
       this.input.endFrame();
+      // Brief grace window after the cinematic: clear any roots/pulls that
+      // lingered from before the cutscene so the bear can move immediately.
+      this.player.rootTimer = 0;
+      this.player.harpoonPull = null;
+      this.player.invuln = Math.max(this.player.invuln, 1.0);
+      for (const e of this.enemies) {
+        if (e.harpoonCast) e.harpoonCast = null;
+      }
       this.audio.duckMusic(1);
       const extra = converted > 0
         ? ` ${converted} rabbit${converted === 1 ? '' : 's'} now serve the horde.`
@@ -1080,6 +1204,48 @@ export class Game {
     }
     if (count > 0) this.audio.infect();
     return count;
+  }
+
+  throwBossHares(boss, count = 1) {
+    if (!boss || !boss.alive) return;
+    const bp = boss.group.position;
+    const pp = this.player.group.position;
+    const bossH = boss.height || 4;
+    this.audio.bossThrow();
+    this.fx.ring({ x: bp.x, z: bp.z }, { color: 0xa8ff6b, from: 0.4, to: 3.2, duration: 0.36, opacity: 0.8 });
+    this.fx.burst(
+      { x: bp.x, y: bossH * 0.62, z: bp.z },
+      { count: 18, color: 0xcf6dff, color2: 0xa8ff6b, speed: 3.8, life: 0.55, size: 0.3, gravity: -1.2, up: 1.4, radius: 0.6 },
+    );
+    this.fx.flashLight({ x: bp.x, z: bp.z }, 0xcf6dff, 8, 0.35);
+
+    for (let i = 0; i < count; i++) {
+      let tx = pp.x + rand(-2.1, 2.1);
+      let tz = pp.z + rand(-2.1, 2.1);
+      const rr = Math.hypot(tx, tz);
+      const lim = TERRITORY_RADIUS - 1.2;
+      if (rr > lim) { tx *= lim / rr; tz *= lim / rr; }
+      const hare = this.spawnEnemyAt('zombie', 'z_rabbit', bp.x, bp.z, { day: this.day });
+      hare.spawnT = 1;
+      hare.group.scale.setScalar(0.9);
+      const fromY = bossH * 0.66;
+      hare.launch = {
+        t: 0,
+        delay: i * 0.16,
+        dur: 0.92 + i * 0.08,
+        fromX: bp.x,
+        fromY,
+        fromZ: bp.z,
+        toX: tx,
+        toZ: tz,
+        arc: 3.6 + i * 0.4,
+        spin: i % 2 === 0 ? 1 : -1,
+        yaw: Math.atan2(tx - bp.x, tz - bp.z),
+        trailTimer: 0,
+      };
+      hare.group.position.set(bp.x, fromY, bp.z);
+      hare.group.rotation.set(0, hare.launch.yaw, 0);
+    }
   }
 
   onBossDefeated(boss) {
@@ -1322,17 +1488,18 @@ export class Game {
       notes.push('No animals joined your cause yet — protect them tonight and they may stand with you.');
     }
 
-    // roll a random reward, avoiding repeats until the pool runs dry
-    let pool = REWARDS.filter((r) => !this.rewardsTaken.includes(r.id));
-    if (pool.length === 0) pool = REWARDS;
-    const reward = pool[Math.floor(Math.random() * pool.length)];
-    reward.apply(this);
-    this.rewardsTaken.push(reward.id);
-    this.pendingReward = reward;
-
     this.ui.updateChannelPrompt(null, this.player);
+    this.cinematicYaw = this.cameraYaw;
 
     if (this.day >= this.maxDays) {
+      // Final night: one last gift of the forest, then the victory scroll.
+      let pool = REWARDS.filter((r) => !this.rewardsTaken.includes(r.id));
+      if (pool.length === 0) pool = REWARDS;
+      const reward = pool[Math.floor(Math.random() * pool.length)];
+      reward.apply(this);
+      this.rewardsTaken.push(reward.id);
+      this.pendingReward = reward;
+
       this.state = 'victory';
       this.input.enabled = false;
       this.releaseInputCapture();
@@ -1351,24 +1518,38 @@ export class Game {
         ],
         reward,
       );
-    } else {
-      this.state = 'reward';
-      this.input.enabled = false;
-      this.releaseInputCapture();
-      this.ui.showHud(false);
-      this.audio.reward();
-      this.ui.showReward({
-        day: this.day,
-        reward,
-        allyNotes: notes.slice(0, 8),
-        isFinal: false,
-      });
+      return;
     }
-    this.cinematicYaw = this.cameraYaw;
+
+    // Dawn: the Marketman arrives and offers three permanent boons.
+    this.marketOffers = rollMarketOffers(this.day, 3);
+    this.pendingReward = null;
+    this.state = 'reward';
+    this.input.enabled = false;
+    this.releaseInputCapture();
+    this.ui.showHud(false);
+    this.audio.reward();
+    this.ui.showMarket({
+      day: this.day,
+      offers: this.marketOffers,
+      allyNotes: notes.slice(0, 8),
+    });
+  }
+
+  chooseMarketOffer(index) {
+    if (this.state !== 'reward' || this.pendingReward) return;
+    const item = this.marketOffers?.[index];
+    if (!item) return;
+    item.apply(this);
+    this.pendingReward = item;
+    this.rewardsTaken.push(item.id);
+    this.audio.click();
+    this.audio.reward();
+    this.ui.markMarketChosen(index);
   }
 
   continueAfterReward() {
-    if (this.state !== 'reward') return;
+    if (this.state !== 'reward' || !this.pendingReward) return;
     const next = this.day + 1;
     this.pendingReward = null;
     this.audio.init();
@@ -1554,6 +1735,7 @@ export class Game {
       this.updateBossCutscene(dt);
       return;
     }
+    if (this.hasteTimer > 0) this.hasteTimer = Math.max(0, this.hasteTimer - dt);
     const input = this.input;
     const player = this.player;
     const camera = this.camera;

@@ -1,8 +1,9 @@
 import {
   FORMS, FORM_ORDER, DEFAULT_FORMS, MAX_DAYS, ANIMALS, MAX_TRUST,
   ALLY_EVOLVE_TRUST, FORM_UNLOCKS, TERRITORY_RADIUS,
-} from './config.js?v=20261222h';
-import { clamp } from './utils.js?v=20261222h';
+  RARITIES, ALLY_ABILITIES,
+} from './config.js?v=20261222i';
+import { clamp } from './utils.js?v=20261222i';
 
 function $(id) {
   return document.getElementById(id);
@@ -39,6 +40,13 @@ const REWARD_TAGS = {
   lullaby: 'Gift of the Sloth Bear',
   harmony: 'Gift of Harmony',
   blessing: 'Gift of Alliance',
+  apple: 'Gift of Vitality',
+  bread: 'Gift of the Hunt',
+  lollipop: 'Gift of the Hunt',
+  sunglasses: 'Gift of Vitality',
+  trailmix: 'Gift of Alliance',
+  goldenlollipop: 'Legendary Gift',
+  moonstone: 'Legendary Gift',
 };
 
 const TOAST_COLORS = {
@@ -65,7 +73,30 @@ const REWARD_ICONS = {
   pelt: '<rect x="5" y="4" width="14" height="16" rx="4"/><path d="M9 9h6M9 13h6M9 17h4"/>',
   regen: '<path d="M12 21v-8"/><path d="M12 13C6 13 4 9 4 6c4 0 8 2 8 7z"/><path d="M12 15c0-4 3-7 8-7 0 4-3 7-8 7z"/>',
   salmon: '<path d="M3 12c3-4 7-6 11-5 3 1 5 3 6 5-1 2-3 4-6 5-4 1-8-1-11-5z"/><path d="M5 12L2 16M5 12L2 8"/><circle cx="16" cy="11.2" r="0.8"/>',
+  apple: '<path d="M12 7c2-3 5-2 5-2 0 3-2 4-4 4"/><path d="M12 8c-1.5-2-5-2-6.5.5C3.8 11.5 6 19 12 20c6-1 8.2-8.5 6.5-11.5C17 6 13.5 6 12 8z"/>',
+  bread: '<path d="M4 12c0-4 3.5-6 8-6s8 2 8 6c0 2-1.5 3-3 3v4H7v-4c-1.5 0-3-1-3-3z"/><path d="M8 9l1 2M12 8l1 2M16 9l1 2"/>',
+  lollipop: '<circle cx="12" cy="9" r="5"/><path d="M12 14v7"/><path d="M9 7c2-2 5-2 6 1"/><path d="M10 11c2 1 4 0 4-2"/>',
+  sunglasses: '<path d="M3 10h18"/><path d="M4 10l2 6h4l2-6"/><path d="M20 10l-2 6h-4l-2-6"/><path d="M9 13h6"/>',
+  trailmix: '<path d="M5 8l4-3 3 2 3-2 4 3-1 10H6L5 8z"/><path d="M8 12c1 1 2 1 3 0M14 13c1 1 2 1 3 0"/><circle cx="10" cy="15" r="0.7"/><circle cx="14" cy="9" r="0.7"/>',
+  goldenlollipop: '<circle cx="12" cy="9" r="5.2"/><path d="M12 14v7"/><path d="M9 7.5c2-2 5-2 6 1"/><path d="M10 11c2 1 4 0 4-2"/><path d="M18 4l.8 2.2L21 7l-2.2.8L18 10l-.8-2.2L15 7l2.2-.8z"/>',
+  moonstone: '<path d="M15 4a7.5 7.5 0 100 15 6 6 0 010-15z"/><path d="M18 8l1 2 2 1-2 1-1 2-1-2-2-1 2-1z"/>',
 };
+
+function marketSvg() {
+  return `<svg viewBox="0 0 64 64" width="58" height="58" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M14 24c3-11 33-11 36 0"/>
+    <path d="M20 23c0-8 24-8 24 0"/>
+    <path d="M20 24c0 13 24 13 24 0"/>
+    <circle cx="26" cy="29" r="1.2" fill="currentColor" stroke="none"/>
+    <circle cx="38" cy="29" r="1.2" fill="currentColor" stroke="none"/>
+    <path d="M27 35c2.5 2.5 7.5 2.5 10 0"/>
+    <path d="M12 56c2-8 12-11 20-11s18 3 20 11"/>
+    <path d="M8 56h48"/>
+    <path d="M48 31c4 0 6 3 6 7l-4 9h-7"/>
+    <path d="M47 31c-2 2-3 5-2 8"/>
+    <path d="M12 12l4 2-2 4-4-2z"/>
+  </svg>`;
+}
 
 function iconSvg(id) {
   const inner = REWARD_ICONS[id] || REWARD_ICONS.blessing;
@@ -133,11 +164,10 @@ export class UI {
       btnLoadoutConfirm: $('btn-loadout-confirm'),
       reward: $('overlay-reward'),
       rewardEyebrow: $('reward-eyebrow'),
-      rewardCard: $('reward-card'),
-      rewardIcon: $('reward-icon'),
-      rewardTitle: $('reward-title'),
-      rewardDesc: $('reward-desc'),
-      rewardTag: $('reward-tag'),
+      marketAvatar: $('market-avatar'),
+      marketOffers: $('market-offers'),
+      marketTitle: $('market-title'),
+      marketSub: $('market-sub'),
       rewardAllies: $('reward-allies'),
       btnReward: $('btn-reward'),
       pause: $('overlay-pause'),
@@ -211,7 +241,9 @@ export class UI {
     $('btn-pause-restart').addEventListener('click', () => g.uiClickRestart());
     $('btn-pause-menu').addEventListener('click', () => g.uiClickMenu());
     $('btn-defeat-restart').addEventListener('click', () => g.uiClickRestart());
+    $('btn-defeat-menu').addEventListener('click', () => g.uiClickMenu());
     $('btn-victory-restart').addEventListener('click', () => g.uiClickRestart());
+    $('btn-victory-menu').addEventListener('click', () => g.uiClickMenu());
     this.el.btnMute.addEventListener('click', () => g.toggleMute());
   }
 
@@ -499,25 +531,60 @@ export class UI {
     this._renderLoadout();
   }
 
-  showReward({ day, reward, allyNotes = [], isFinal = false }) {
+  showMarket({ day, offers, allyNotes = [] }) {
     this.hideAllOverlays();
+    this.marketDay = day;
+    this.marketChosen = -1;
     this.el.rewardEyebrow.textContent = `Dawn breaks — Night ${day} survived`;
-    this.el.rewardCard.style.setProperty('--reward-color', reward.color);
-    this.el.rewardIcon.innerHTML = iconSvg(reward.id);
-    this.el.rewardTitle.textContent = reward.title;
-    this.el.rewardDesc.textContent = reward.desc;
-    this.el.rewardTag.textContent = REWARD_TAGS[reward.id] || 'Gift of the Forest';
+    this.el.marketSub.textContent = day >= 9
+      ? '"Last dawn before the final night. Choose well — this one is yours for good."'
+      : '"Dawn\'s wares, fresh for the road. Pick one — it stays with you."';
+    if (this.el.marketAvatar) this.el.marketAvatar.innerHTML = marketSvg();
     this.el.rewardAllies.innerHTML = allyNotes
       .map((line) => `<div class="reward-ally-line">${line}</div>`)
       .join('');
-    this.el.btnReward.textContent = isFinal ? 'See What the Forest Became' : `Continue to Night ${day + 1}`;
+    this.el.btnReward.disabled = true;
+    this.el.btnReward.textContent = `Choose a boon to continue to Night ${day + 1}`;
 
-    const card = this.el.rewardCard;
-    card.style.animation = 'none';
-    void card.offsetHeight;
-    card.style.animation = '';
+    const grid = this.el.marketOffers;
+    grid.innerHTML = '';
+    offers.forEach((item, index) => {
+      const rarity = RARITIES[item.rarity] || RARITIES.common;
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'market-card';
+      card.dataset.rarity = rarity.id;
+      card.dataset.index = String(index);
+      card.style.setProperty('--reward-color', item.color || rarity.color);
+      card.style.setProperty('--rarity-color', rarity.color);
+      card.innerHTML = `
+        <div class="mc-top">
+          <span class="mc-icon">${iconSvg(item.id)}</span>
+          <span class="mc-rarity">${rarity.name}</span>
+        </div>
+        <div class="mc-title">${item.title}</div>
+        <div class="mc-desc">${item.desc}</div>
+        <div class="mc-foot">${REWARD_TAGS[item.id] || 'Dawn boon'}</div>
+      `;
+      card.addEventListener('click', () => this.game.uiClickMarketOffer(index));
+      grid.appendChild(card);
+    });
 
     this.el.reward.classList.remove('hidden');
+  }
+
+  markMarketChosen(index) {
+    this.marketChosen = index;
+    const cards = this.el.marketOffers.querySelectorAll('.market-card');
+    cards.forEach((card, i) => {
+      const chosen = i === index;
+      card.classList.toggle('chosen', chosen);
+      card.classList.toggle('passed', !chosen);
+      card.disabled = true;
+    });
+    this.el.btnReward.disabled = false;
+    this.el.btnReward.textContent = `Continue to Night ${(this.marketDay || 1) + 1}`;
+    this.el.marketSub.textContent = '"A fine choice. That one is yours for good."';
   }
 
   showVictory(stats, finalReward) {
@@ -712,9 +779,12 @@ export class UI {
     }
     this.el.hpBar.classList.toggle('low', ratio < 0.3);
     this.el.vignette.classList.toggle('danger', ratio < 0.3 && p.alive && g.state === 'playing');
-    if (p.regen > 0) {
+    const regenParts = [];
+    if (p.regen > 0) regenParts.push(`Regrowth +${p.regen.toFixed(1)}/s`);
+    if (p.healEvery > 0) regenParts.push(`Boon heal +${p.healEveryAmount}/${p.healEvery}s`);
+    if (regenParts.length > 0) {
       this.el.regen.classList.remove('hidden');
-      this.el.regen.textContent = `Regrowth +${p.regen.toFixed(1)}/s`;
+      this.el.regen.textContent = regenParts.join(' · ');
     } else {
       this.el.regen.classList.add('hidden');
     }
@@ -725,6 +795,7 @@ export class UI {
     let status = '';
     if (p.rootTimer > 0) status += `Snared ${p.rootTimer.toFixed(1)}s`;
     if (p.rotTimer > 0) status += `${status ? ' · ' : ''}Rot ${p.rotTimer.toFixed(1)}s`;
+    if (g.hasteTimer > 0) status += `${status ? ' · ' : ''}Pack Howl +28% hit speed ${g.hasteTimer.toFixed(1)}s`;
     if (status !== this.lastStatus) {
       this.lastStatus = status;
       this.el.hudStatus.textContent = status;
@@ -1015,10 +1086,16 @@ export class UI {
           ? `${def.name} · returns at dawn`
           : `${def.name}${evolved ? ' · Guardian' : ''}`;
       const trust = '★'.repeat(clamp(e.trust, 1, MAX_TRUST));
-      return `<div class="ally-row ${cls}" style="--ally-color:${def.css}">
+      const ability = ALLY_ABILITIES[e.species];
+      const abilityTitle = ability ? `${ability.name}: ${ability.desc}` : '';
+      const abilityTag = ability
+        ? `<span class="ally-ability" title="${abilityTitle}">${ability.name}</span>`
+        : '';
+      return `<div class="ally-row ${cls}" style="--ally-color:${def.css}" title="${abilityTitle}">
         <span class="ally-dot"></span>
         <span class="ally-name">${e.name}</span>
         <span class="ally-species">${speciesText}</span>
+        ${abilityTag}
         <span class="ally-trust">${trust}</span>
       </div>`;
     }).join('');

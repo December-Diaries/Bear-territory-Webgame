@@ -112,7 +112,10 @@ switches with a full transformation, particles, shockwave rings, light pulse and
     field is lured hopping into a semicircle around him, trailing purple-green motes; the
     title card fades, he shrieks, and on screen **all gathered rabbits burst into Infected
     Hares**, which pop up, shake off the old fur and lunge toward the camera before play
-    resumes. He repeats the warren call every 13s. Infected Hares are now real threats:
+    resumes. Once play resumes the boss also **hurls infected hares** at the bear every
+    5.6–7.6s: the hare arcs through the air with a purple-green trail, lands near you and
+    explodes out of the dirt (two hares per throw for a veteran boss or Night 8+). He
+    repeats the warren call every 13s. Infected Hares are now real threats:
     **30 HP, 4.2 speed, 8 damage, faster 0.6s bite**, 1.5× larger model. The boss has a
     dedicated top-centre health bar, rabbit-ear crown, bone shoulder spurs, glowing caged
     chest core and tattered cloak. Slaying it bursts the horde's morale with a large burst
@@ -200,11 +203,28 @@ white arrow is you, pointing in your facing direction; the outer ring marks your
    they don't move like a single blob. Clearing stones and bushes are decorative only (no
    blocking colliders), and moving while holding `E` cancels soothing — the bear never gets
    stuck in place.
+   - **Ally abilities (on landing hits, so Aggression shines):**
+     - **Wolf — Pack Howl:** every 3 hits the wolf howls, giving you and every ally **+28%
+       hit speed for 4.5s** (golden shimmer, rings, howl sound, HUD `Pack Howl` timer).
+     - **Boar — Boar Dash:** every 3 hits the boar charges up to 7.5m through enemies,
+       damaging, stunning and knocking back everything in its path with a dust trail.
+     - **Elk — Antler Sweep:** every 4 hits the elk sweeps nearby enemies for AoE damage,
+       0.65s stun and knockback.
+     - The allies panel lists each animal's ability tag (`Pack Howl`, `Boar Dash`,
+       `Antler Sweep`) with a tooltip.
 6. When the timer reaches zero, dawn breaks: you recover 35% vitality, surviving enemies
-   fall back, and the forest offers one random reward (15 possible gifts, no repeats until
-   the pool empties).
-7. Survive Night 10 to win. Lose all vitality at any time and the run ends; the pause menu
-   lets you Restart run or Return to Menu.
+   fall back, and **the Marketman arrives** with three distinct permanent boons to choose
+   from. Every boon has a rarity — **Common, Rare, Epic or Legendary** — with better odds
+   as the nights go on. Alongside old favourites like Wild Honey and Iron Pelt he sells
+   **Crisp Apple** (+10 max vitality, heal 25), **Warm Bread** (+14 max vitality, +5%
+   damage), **Swirl Lollipop** (Rare: +10% hit speed, +5% speed), **Trail Mix** (Rare:
+   allies +10% damage/health), **Cool Sunglasses** (Epic: heal 10 vitality every 10s),
+   **Golden Lollipop** (Legendary: +18% hit speed, +12% damage, +10 max vitality) and
+   **Moonstone Charm** (Legendary: +25% ability recharge, +20 max vitality). Pick one;
+   Continue unlocks once you choose, then the next loadout opens.
+7. Survive Night 10 to win (the final dawn still grants a last gift of the forest). Lose
+   all vitality at any time and the run ends. Pause, defeat and victory screens all offer
+   **Return to Menu**, which resets the run cleanly back to the title screen.
 
 ## Project layout
 
@@ -224,7 +244,7 @@ src/
                       WildAnimal, Ally, Rabbit, Bird, NightDirector
   fx.js               pooled particles, rings, beams, slash arcs, dash ghosts,
                       lights, damage numbers, camera shake
-  ui.js               HUD, loadout, form cards/charges, combo hint, toasts, banners
+  ui.js               HUD, loadout, form cards/charges, combo hint, Marketman shop, toasts, banners
   audio.js            procedural Web Audio sound effects and ambient wind
   input.js            keyboard + pointer-locked mouse-look in play (cursor freed on overlays)
   config.js           forms, combo table, factions, enemy stats, rewards, scaling
@@ -267,7 +287,19 @@ projectiles rooting the player with movement blocked until expiry; zombie bite R
 and HUD/overlay, zombie surge spawns with speed timer and HUD tag; and a full 10-night soak
 through to victory with no console errors.
 
-Latest pass also verified: zero blocking colliders in the clearing and holding `E` + `W`
+Latest round verified: holding `W` *during* the full 5.8s Harebinder cutscene walks the
+bear immediately when it ends (no re-press needed) and any pre-cutscene snare/harpoon pull
+is cleared; the Harebinder auto-throws an infected hare on a 5.6–7.6s timer and multi-hare
+throws arc, spin and land at y=0/scale 1 near the bear; Wolf/Boar/Elk abilities trigger from
+real combat hits (Pack Howl raised hit speed so Grizzly cooldown dropped 0.80 → 0.625 and
+the HUD showed the timer; Boar Dash and Elk Sweep landed AoE stun/damage); the dawn
+Marketman showed three unique rarity-tagged cards, blocked Continue until a pick, applied
+the chosen boon permanently, and advanced to the next night's loadout; Apple, Bread,
+Lollipop and Epic Sunglasses exist with the right rarities (Sunglasses healed 50 → 60 HP
+after 10s and showed `Boon heal +10/10s`); and Return to Menu works from both defeat and
+victory screens back to a clean title screen. No console errors.
+
+Earlier pass verified: zero blocking colliders in the clearing and holding `E` + `W`
 still walks the bear freely (soothing cancels on movement); five allies stressed onto the
 same spot separated to 2.4m+ minimum pairwise distance; Infected Hare reports 30 HP, 4.2
 speed, 8 damage and 1.5× model scale; the extended 5.8s Harebinder cutscene stages 3 rabbits

@@ -41,7 +41,12 @@ export class Input {
         if (!e.repeat) this.onPause();
         return;
       }
-      if (!this.enabled) return;
+      if (!this.enabled) {
+        // Keep held movement keys tracked across cutscenes/overlays so the
+        // player never has to release and re-press W/A/S/D after an overlay.
+        this.keys.add(e.code);
+        return;
+      }
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) {
         e.preventDefault();
       }
@@ -121,6 +126,12 @@ export class Input {
     document.addEventListener('pointerlockchange', () => {
       const wasLocked = this.locked;
       this.locked = document.pointerLockElement === this.canvas;
+      // A pending lock request can resolve after an overlay has already
+      // opened (e.g. boss cutscene/dawn). Never hold the cursor over a menu.
+      if (this.locked && !this.enabled) {
+        try { document.exitPointerLock(); } catch { /* ignore */ }
+        this.locked = false;
+      }
       this.canvas.style.cursor = this.locked ? 'none' : 'crosshair';
       if (wasLocked && !this.locked) this.onUnlock();
     });

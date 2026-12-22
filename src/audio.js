@@ -505,6 +505,29 @@ export class AudioEngine {
     this._noise({ dur: 0.7, gain: 0.09, type: 'bandpass', freq: 2400, freqEnd: 900, q: 1.1 });
   }
 
+  wolfHowl() {
+    this._tone({ freq: 330, freqEnd: 520, type: 'sawtooth', dur: 0.55, gain: 0.055, attack: 0.08 });
+    this._tone({ freq: 495, freqEnd: 780, type: 'triangle', dur: 0.6, gain: 0.045, attack: 0.09, delay: 0.04 });
+    this._tone({ freq: 165, freqEnd: 98, type: 'sine', dur: 0.75, gain: 0.08, attack: 0.05 });
+    this._noise({ dur: 0.5, gain: 0.03, type: 'bandpass', freq: 700, freqEnd: 1500, q: 1.2, attack: 0.06 });
+  }
+
+  boarDash() {
+    this._noise({ dur: 0.3, gain: 0.09, type: 'lowpass', freq: 900, freqEnd: 240, q: 0.9, attack: 0.01 });
+    this._tone({ freq: 150, freqEnd: 70, type: 'sawtooth', dur: 0.28, gain: 0.07 });
+  }
+
+  elkSweep() {
+    this._tone({ freq: 210, freqEnd: 82, type: 'triangle', dur: 0.34, gain: 0.09 });
+    this._noise({ dur: 0.24, gain: 0.075, type: 'bandpass', freq: 1100, freqEnd: 300, q: 1.0 });
+  }
+
+  bossThrow() {
+    this._tone({ freq: 165, freqEnd: 72, type: 'sawtooth', dur: 0.34, gain: 0.085, attack: 0.02 });
+    this._noise({ dur: 0.42, gain: 0.095, type: 'bandpass', freq: 420, freqEnd: 1900, q: 1.0 });
+    this._tone({ freq: 96, freqEnd: 46, type: 'sine', dur: 0.35, gain: 0.11, delay: 0.05 });
+  }
+
   bossDown() {
     this._tone({ freq: 96, freqEnd: 32, type: 'sine', dur: 0.9, gain: 0.18 });
     [392, 330, 262, 196].forEach((f, i) => this._tone({ freq: f, type: 'triangle', dur: 0.7, gain: 0.05, delay: i * 0.13 }));
