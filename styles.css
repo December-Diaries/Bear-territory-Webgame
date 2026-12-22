@@ -321,6 +321,18 @@ kbd {
 #allies-panel { padding: 10px 14px 12px; min-width: 228px; }
 #allies-list { display: flex; flex-direction: column; gap: 8px; }
 
+.minimap-panel {
+  padding: 8px;
+  border-radius: 18px;
+  line-height: 0;
+}
+#minimap {
+  display: block;
+  width: 184px;
+  height: 184px;
+  border-radius: 50%;
+}
+
 .pack-command {
   display: flex; flex-direction: column; gap: 4px;
   margin-bottom: 9px; padding-bottom: 9px;
@@ -636,7 +648,7 @@ kbd {
   position: absolute; right: 18px; bottom: 18px;
   padding: 11px 14px 12px;
   font-size: 11px; line-height: 1.95; color: var(--ink-dim);
-  width: 236px;
+  width: 262px;
 }
 .controls-card kbd { margin-right: 3px; }
 
@@ -888,6 +900,33 @@ h1 {
     radial-gradient(circle at 20% 0%, var(--form-glow), transparent 58%),
     linear-gradient(165deg, rgba(255, 245, 225, 0.07), rgba(8, 12, 14, 0.74));
 }
+.loadout-card.pending {
+  border-color: #ffd89a;
+  box-shadow: 0 0 26px rgba(255, 216, 154, 0.28), inset 0 1px 0 rgba(255, 250, 235, 0.12);
+}
+.lc-slot-pick {
+  display: none;
+  align-items: center; gap: 5px;
+  margin-top: 2px; padding-top: 8px;
+  border-top: 1px dashed rgba(255, 240, 215, 0.14);
+  font-size: 10px; font-weight: 600; color: var(--ink-dim);
+}
+.loadout-card.pending .lc-slot-pick { display: flex; }
+.lc-slot-pick span { flex: 1; }
+.lc-slot-pick button {
+  width: 24px; height: 22px; padding: 0;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 236, 208, 0.22);
+  background: rgba(255, 245, 225, 0.07);
+  color: #f5ead6; font-family: var(--sans); font-size: 10.5px; font-weight: 800;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.lc-slot-pick button:hover {
+  background: var(--form-color);
+  color: #171009;
+  border-color: transparent;
+}
 .loadout-card.locked {
   cursor: default; opacity: 0.7;
   border-style: dashed;
@@ -1001,6 +1040,8 @@ h1 {
 
 @media (max-width: 860px) {
   .hud-top-left { min-width: 190px; padding: 10px 14px 12px; }
+  .minimap-panel { padding: 6px; }
+  #minimap { width: 132px; height: 132px; }
   .boss-bar { width: min(60vw, 420px); top: 14px; }
   #boss-name { font-size: 15px; }
   .boss-sub { display: none; }

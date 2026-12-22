@@ -653,23 +653,13 @@ export class Player {
     }
   }
 
-  _castBlack({ pos, p, formId, strained, combo }, cameraYaw, moveDir, moved) {
+  _castBlack({ pos, p, formId, strained, combo }) {
     const g = this.game;
     const fx = g.fx;
     const form = FORMS.black;
-    let dirX;
-    let dirZ;
-    if (moved) {
-      dirX = moveDir.x;
-      dirZ = moveDir.z;
-    } else {
-      dirX = -Math.sin(cameraYaw);
-      dirZ = -Math.cos(cameraYaw);
-    }
-    const dl = Math.hypot(dirX, dirZ) || 1;
-    dirX /= dl;
-    dirZ /= dl;
-    this.facing = Math.atan2(dirX, dirZ);
+    // Dash straight along the bear's facing (tank controls).
+    const dirX = Math.sin(this.facing);
+    const dirZ = Math.cos(this.facing);
 
     let dist = 9 + this.blackDashBonus;
     let damage = (28 + this.blackDamageBonus) * this.damageMult;
@@ -969,16 +959,14 @@ export class Player {
       this.setForm(this.activeForms[(i + 1) % this.activeForms.length]);
     }
 
-    // ---- movement basis relative to camera
-    const mv = input.moveVector();
-    const forwardX = -Math.sin(cameraYaw);
-    const forwardZ = -Math.cos(cameraYaw);
-    const rightX = Math.cos(cameraYaw);
-    const rightZ = -Math.sin(cameraYaw);
-    let dirX = forwardX * mv.z + rightX * mv.x;
-    let dirZ = forwardZ * mv.z + rightZ * mv.x;
-    const dirLen = Math.hypot(dirX, dirZ);
-    if (dirLen > 0.001) { dirX /= dirLen; dirZ /= dirLen; }
+    // ---- tank controls: W/S move along the bear's facing, A/D turn it.
+    // The camera trails behind automatically (mouse can still orbit freely).
+    const forwardKey = ((input.isDown('KeyW') || input.isDown('ArrowUp')) ? 1 : 0)
+      - ((input.isDown('KeyS') || input.isDown('ArrowDown')) ? 1 : 0);
+    const turnKey = ((input.isDown('KeyA') || input.isDown('ArrowLeft')) ? 1 : 0)
+      - ((input.isDown('KeyD') || input.isDown('ArrowRight')) ? 1 : 0);
+    let dirX = Math.sin(this.facing);
+    let dirZ = Math.cos(this.facing);
 
     let moving = false;
     let speedNorm = 0;
@@ -1075,15 +1063,27 @@ export class Player {
         }
       } else if (this.rootTimer > 0) {
         // snared by a hunter's net — can still swipe, morph, or dash free
-      } else if (mv.any && dirLen > 0.001) {
-        const attackSlow = this.attackAnimT > 0 ? 0.68 : 1;
-        const sp = speed * attackSlow;
-        pos.x += dirX * sp * dt;
-        pos.z += dirZ * sp * dt;
-        this.facing = dampAngle(this.facing, Math.atan2(dirX, dirZ), 14, dt);
-        moving = true;
-        this.currentSpeed = sp;
-        speedNorm = clamp(sp / 6.6, 0.4, 1.25);
+      } else {
+        if (turnKey !== 0) {
+          this.facing += turnKey * 2.75 * dt;
+        }
+        dirX = Math.sin(this.facing);
+        dirZ = Math.cos(this.facing);
+        if (forwardKey !== 0) {
+          const attackSlow = this.attackAnimT > 0 ? 0.68 : 1;
+          const backSlow = forwardKey < 0 ? 0.58 : 1;
+          const sp = speed * attackSlow * backSlow;
+          pos.x += dirX * forwardKey * sp * dt;
+          pos.z += dirZ * forwardKey * sp * dt;
+          moving = true;
+          this.currentSpeed = sp;
+          speedNorm = clamp(sp / 6.6, 0.35, 1.25);
+        } else if (turnKey !== 0) {
+          // shuffle in place while turning
+          moving = true;
+          speedNorm = 0.3;
+          this.currentSpeed = 0;
+        }
       }
     }
 

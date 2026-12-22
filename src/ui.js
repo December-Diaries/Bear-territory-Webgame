@@ -1,6 +1,6 @@
 import {
   FORMS, FORM_ORDER, DEFAULT_FORMS, MAX_DAYS, ANIMALS, MAX_TRUST,
-  ALLY_EVOLVE_TRUST, FORM_UNLOCKS,
+  ALLY_EVOLVE_TRUST, FORM_UNLOCKS, TERRITORY_RADIUS,
 } from './config.js';
 import { clamp } from './utils.js';
 
@@ -100,6 +100,7 @@ export class UI {
       rotFlash: $('rot-flash'),
       hudStatus: $('hud-status'),
       vignette: $('vignette'),
+      minimap: $('minimap'),
       nightFill: $('hud-night-fill'),
       formCards: $('form-cards'),
       comboHint: $('combo-hint'),
@@ -168,12 +169,15 @@ export class UI {
     this.comboBar = null;
     this.lastAllyMode = '';
     this.packBtns = [...document.querySelectorAll('.pack-btn')];
+    this.mapCanvas = $('minimap');
+    this.mapCtx = this.mapCanvas ? this.mapCanvas.getContext('2d') : null;
     this.cutsceneTimer = null;
     this.lastStatus = '';
     this.lastBossHp = '';
 
     this.activeForms = [...DEFAULT_FORMS];
-    this.loadoutSelection = new Set(DEFAULT_FORMS);
+    this.loadoutSlots = [...DEFAULT_FORMS];
+    this.loadoutPending = null;
     this.loadoutUnlocked = new Set(DEFAULT_FORMS);
     this.loadoutDay = 1;
 
@@ -187,9 +191,17 @@ export class UI {
     $('btn-start').addEventListener('click', () => g.uiClickStart());
     this.el.btnReward.addEventListener('click', () => g.uiClickReward());
     this.el.btnLoadoutConfirm.addEventListener('click', () => {
-      const picked = [...this.loadoutSelection].filter((id) => this.loadoutUnlocked.has(id));
+      const picked = this.loadoutSlots.filter((id) => this.loadoutUnlocked.has(id));
       if (picked.length < 3) return;
       g.uiClickLoadoutConfirm(picked.slice(0, 3));
+    });
+    window.addEventListener('keydown', (e) => {
+      if (this.game.state !== 'loadout' || !this.loadoutPending) return;
+      const slotIndex = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
+      if (slotIndex >= 0) {
+        e.preventDefault();
+        this._assignLoadoutSlot(this.loadoutPending, slotIndex);
+      }
     });
     for (const btn of this.packBtns) {
       btn.addEventListener('click', () => g.setAllyMode(btn.dataset.mode));
@@ -359,32 +371,32 @@ export class UI {
     this.hideAllOverlays();
     this.loadoutDay = day;
     this.loadoutUnlocked = new Set(game.unlockedForms);
-    const prev = (game.selectedForms || []).filter((id) => this.loadoutUnlocked.has(id));
-    const sel = [];
-    for (const id of prev) {
-      if (!sel.includes(id) && sel.length < 3) sel.push(id);
+    this.loadoutPending = null;
+    const slots = [];
+    for (const id of game.selectedForms || []) {
+      if (this.loadoutUnlocked.has(id) && !slots.includes(id) && slots.length < 3) slots.push(id);
     }
     for (const id of FORM_ORDER) {
-      if (sel.length >= 3) break;
-      if (this.loadoutUnlocked.has(id) && !sel.includes(id)) sel.push(id);
+      if (slots.length >= 3) break;
+      if (this.loadoutUnlocked.has(id) && !slots.includes(id)) slots.push(id);
     }
-    this.loadoutSelection = new Set(sel.slice(0, 3));
+    for (const id of DEFAULT_FORMS) {
+      if (slots.length >= 3) break;
+      if (!slots.includes(id)) slots.push(id);
+    }
+    this.loadoutSlots = slots.slice(0, 3);
 
     this.el.loadoutEyebrow.textContent = `Prepare for Night ${day} of ${MAX_DAYS}`;
     this.el.loadoutTitle.textContent = day === 1 ? 'Choose three forms' : 'Choose tonight\'s three forms';
-    const extra = this.loadoutUnlocked.size > 3;
-    this.el.loadoutSub.textContent = extra
-      ? 'Pick three forms for tonight. Choosing a new form swaps out Slot 1. Keys 1, 2 and 3 switch between them; chaining different abilities triggers Combos.'
-      : 'Your three starting forms are ready for tonight. Keys 1, 2 and 3 switch between them; chaining different abilities triggers Combos.';
+    this.el.loadoutSub.textContent = 'Click a form, then press 1, 2 or 3 to place it in that slot (or use the slot buttons on the card). In battle, 1, 2 and 3 switch to those same slots — chain different forms for Combos.';
     this._renderLoadout();
     this.el.loadout.classList.remove('hidden');
   }
 
   _renderLoadout() {
-    const sel = this.loadoutSelection;
+    const slots = this.loadoutSlots;
     const unlockedIds = FORM_ORDER.filter((id) => this.loadoutUnlocked.has(id));
     const lockedIds = FORM_ORDER.filter((id) => !this.loadoutUnlocked.has(id));
-    const unlockedSel = [...sel].filter((id) => this.loadoutUnlocked.has(id));
     const grid = this.el.loadoutGrid;
     grid.innerHTML = '';
     grid.className = `loadout-grid count-${Math.min(5, Math.max(3, unlockedIds.length))}`;
@@ -395,25 +407,42 @@ export class UI {
     // pill below the grid so the screen stays airy with the starting three.
     for (const id of unlockedIds) {
       const form = FORMS[id];
-      const order = unlockedSel.indexOf(id);
+      const order = slots.indexOf(id);
       const selected = order >= 0;
+      const pending = this.loadoutPending === id;
       const card = document.createElement('div');
       card.dataset.form = id;
-      card.className = `loadout-card${selected ? ' selected' : ''}`;
+      card.className = `loadout-card${selected ? ' selected' : ''}${pending ? ' pending' : ''}`;
       card.style.setProperty('--form-color', form.css);
       card.style.setProperty('--form-glow', hexToRgba(form.glow, 0.42));
+      const pickLabel = pending ? (selected ? 'Move to slot:' : 'Place in slot:') : '';
       card.innerHTML = `
         <div class="lc-head">
           <span class="lc-swatch"></span>
           <span class="lc-name">${form.name}</span>
-          <span class="lc-badge">${selected ? `Slot ${order + 1}` : 'Swap in'}</span>
+          <span class="lc-badge">${selected ? `Slot ${order + 1}` : 'Unassigned'}</span>
         </div>
         <div class="lc-title">${form.title}</div>
         <div class="lc-line"><b>Passive</b> ${form.passives}</div>
         <div class="lc-ability"><b>${form.abilityName}</b> — ${form.abilityDesc}</div>
         <div class="lc-meta">Cooldown ${form.abilityCooldown}s · 2 charges</div>
+        <div class="lc-slot-pick">
+          <span>${pickLabel}</span>
+          <button type="button" data-slot="0" title="Assign to Slot 1 (key 1)">1</button>
+          <button type="button" data-slot="1" title="Assign to Slot 2 (key 2)">2</button>
+          <button type="button" data-slot="2" title="Assign to Slot 3 (key 3)">3</button>
+        </div>
       `;
-      card.addEventListener('click', () => this._toggleLoadout(id));
+      card.addEventListener('click', () => {
+        this.loadoutPending = this.loadoutPending === id ? null : id;
+        this._renderLoadout();
+      });
+      card.querySelectorAll('.lc-slot-pick button').forEach((btn) => {
+        btn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          this._assignLoadoutSlot(id, Number(btn.dataset.slot));
+        });
+      });
       grid.appendChild(card);
     }
 
@@ -429,23 +458,38 @@ export class UI {
       this.el.loadoutLocked.innerHTML = '';
     }
 
-    this.el.loadoutCount.textContent = unlockedSel.length === 3
-      ? `Tonight: ${unlockedSel.map((id) => FORMS[id].name).join(' · ')}`
-      : `${unlockedSel.length} / 3 selected`;
-    this.el.btnLoadoutConfirm.disabled = unlockedSel.length !== 3;
+    if (this.loadoutPending && FORMS[this.loadoutPending]) {
+      const pendingName = FORMS[this.loadoutPending].name;
+      const inSlots = this.loadoutSlots.includes(this.loadoutPending);
+      this.el.loadoutCount.textContent = `${inSlots ? 'Move' : 'Place'} ${pendingName}: press 1, 2 or 3`;
+    } else {
+      this.el.loadoutCount.textContent = `Slots: ${this.loadoutSlots
+        .map((id, i) => `${i + 1} ${FORMS[id]?.name || '?'}`)
+        .join(' · ')}`;
+    }
+    this.el.btnLoadoutConfirm.disabled = this.loadoutSlots.filter((id) => this.loadoutUnlocked.has(id)).length < 3;
   }
 
-  _toggleLoadout(id) {
+  _assignLoadoutSlot(id, slotIndex) {
     if (!this.loadoutUnlocked.has(id)) return;
-    const sel = this.loadoutSelection;
-    // Always keep three forms slotted: clicking an unselected form when three
-    // are chosen swaps out Slot 1 instead of leaving you with fewer than three.
-    if (sel.has(id)) return;
-    if (sel.size >= 3) {
-      const first = sel.values().next().value;
-      sel.delete(first);
+    if (slotIndex < 0 || slotIndex > 2) return;
+    const slots = this.loadoutSlots;
+    const existing = slots.indexOf(id);
+    if (existing === slotIndex) {
+      this.loadoutPending = null;
+      this._renderLoadout();
+      return;
     }
-    sel.add(id);
+    if (existing >= 0) {
+      // already slotted elsewhere: swap the two slots
+      const other = slots[slotIndex];
+      slots[slotIndex] = id;
+      slots[existing] = other;
+    } else {
+      // unassigned form replaces whoever sits in the target slot
+      slots[slotIndex] = id;
+    }
+    this.loadoutPending = null;
     this._renderLoadout();
   }
 
@@ -700,6 +744,190 @@ export class UI {
     // allies panel + pack command
     this._updateAllies(g);
     this._updatePackCommand(g);
+
+    this._drawMinimap(g);
+  }
+
+  _drawMinimap(g) {
+    const ctx = this.mapCtx;
+    if (!ctx) return;
+    const canvas = this.mapCanvas;
+    const W = canvas.width;
+    const H = canvas.height;
+    const cx = W / 2;
+    const cy = H / 2;
+    const R = 68;
+    const scale = R / TERRITORY_RADIUS;
+    const px = (x) => cx + x * scale;
+    const py = (z) => cy + z * scale;
+
+    ctx.clearRect(0, 0, W, H);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.clip();
+
+    const bg = ctx.createRadialGradient(cx, cy, 4, cx, cy, R);
+    bg.addColorStop(0, '#17281b');
+    bg.addColorStop(0.72, '#101c14');
+    bg.addColorStop(1, '#0a110d');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // range rings + cardinal cross (North is up = -Z)
+    ctx.strokeStyle = 'rgba(255,235,200,0.08)';
+    ctx.lineWidth = 1;
+    for (const rr of [R * 0.5, R * 0.78]) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, rr, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(cx - R, cy); ctx.lineTo(cx + R, cy);
+    ctx.moveTo(cx, cy - R); ctx.lineTo(cx, cy + R);
+    ctx.stroke();
+
+    // bamboo groves and walls
+    for (const zone of g.bambooZones) {
+      if (zone.lifetime <= 0) continue;
+      ctx.fillStyle = 'rgba(168,224,138,0.10)';
+      ctx.beginPath();
+      ctx.arc(px(zone.x), py(zone.z), zone.radius * scale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(168,224,138,0.42)';
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(168,224,138,0.6)';
+    for (const w of g.bambooWalls) {
+      if (!w.alive) continue;
+      ctx.fillRect(px(w.x) - 1, py(w.z) - 1, 2, 2);
+    }
+
+    // DNA pickups
+    for (const p of g.pickups) {
+      if (!p.alive) continue;
+      const x = px(p.x);
+      const y = py(p.z);
+      ctx.fillStyle = '#fff4d8';
+      ctx.beginPath();
+      ctx.moveTo(x, y - 3.4); ctx.lineTo(x + 3.4, y); ctx.lineTo(x, y + 3.4); ctx.lineTo(x - 3.4, y);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // wild animals + rabbits
+    ctx.fillStyle = 'rgba(236,222,196,0.8)';
+    for (const w of g.wildAnimals) {
+      if (!w.alive) continue;
+      ctx.beginPath();
+      ctx.arc(px(w.x), py(w.z), 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    for (const r of g.rabbits) {
+      if (!r.alive) continue;
+      ctx.fillRect(px(r.x) - 0.9, py(r.z) - 0.9, 1.8, 1.8);
+    }
+
+    // allies
+    for (const a of g.allies) {
+      if (!a.alive) continue;
+      ctx.fillStyle = a.evolved ? '#ffe6a3' : '#8ed081';
+      ctx.beginPath();
+      ctx.arc(px(a.x), py(a.z), 2.7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+    }
+
+    // enemies: zombies green circles, hunters orange triangles, boss ringed
+    for (const e of g.enemies) {
+      if (!e.alive) continue;
+      const x = px(e.x);
+      const y = py(e.z);
+      if (e.isBoss) {
+        ctx.fillStyle = '#c9b6ff';
+        ctx.beginPath();
+        ctx.arc(x, y, 5.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#a8ff6b';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(x, y, 7.4, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (e.faction === 'hunter') {
+        ctx.fillStyle = '#ffb45a';
+        ctx.beginPath();
+        ctx.moveTo(x, y - 3.4);
+        ctx.lineTo(x + 3.1, y + 2.4);
+        ctx.lineTo(x - 3.1, y + 2.4);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#9ed36a';
+        ctx.beginPath();
+        ctx.arc(x, y, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+
+    // territory ring
+    ctx.strokeStyle = 'rgba(240,181,101,0.4)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // compass ticks + four directions
+    ctx.strokeStyle = 'rgba(255,235,200,0.25)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      const x1 = cx + Math.cos(a) * R;
+      const y1 = cy + Math.sin(a) * R;
+      const x2 = cx + Math.cos(a) * (R + 4);
+      const y2 = cy + Math.sin(a) * (R + 4);
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+    }
+    const dirs = [
+      ['N', 0, -1, '#ffd393'],
+      ['E', 1, 0, '#d8d2c4'],
+      ['S', 0, 1, '#d8d2c4'],
+      ['W', -1, 0, '#d8d2c4'],
+    ];
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 11px "Segoe UI", system-ui, sans-serif';
+    for (const [label, dx, dy, color] of dirs) {
+      ctx.fillStyle = color;
+      ctx.fillText(label, cx + dx * 80, cy + dy * 80);
+    }
+
+    // player arrow (always on top; direction matches world facing)
+    const p = g.player;
+    if (p && p.alive) {
+      const x = px(p.group.position.x);
+      const y = py(p.group.position.z);
+      const fx = Math.sin(p.facing);
+      const fz = Math.cos(p.facing);
+      const rx = -fz;
+      const rz = fx;
+      ctx.fillStyle = '#fff4d6';
+      ctx.strokeStyle = 'rgba(0,0,0,0.65)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(x + fx * 6.5, y + fz * 6.5);
+      ctx.lineTo(x - fx * 3.6 + rx * 3.8, y - fz * 3.6 + rz * 3.8);
+      ctx.lineTo(x - fx * 3.6 - rx * 3.8, y - fz * 3.6 - rz * 3.8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
   }
 
   _updatePackCommand(g) {

@@ -99,6 +99,7 @@ export class Game {
     this.cameraYaw = 0;
     this.cameraPitch = 0.42;
     this.cameraDist = 9.6;
+    this.manualLookTimer = 0;
     this.cameraTarget = new THREE.Vector3(0, 1.35, 1.5);
     this.titleYaw = 0.45;
     this.cinematicYaw = 0;
@@ -362,6 +363,7 @@ export class Game {
     this.cameraYaw = 0;
     this.cameraPitch = 0.42;
     this.cameraDist = 9.6;
+    this.manualLookTimer = 0;
     this.cameraTarget.set(this.player.group.position.x, 1.35, this.player.group.position.z);
 
     this.ignoreNextUnlock = false;
@@ -416,6 +418,8 @@ export class Game {
     this.activeBoss = null;
     this.cameraReturn = 0;
     this.heartbeatTimer = 0.3;
+    this.manualLookTimer = 0;
+    this.cameraYaw = this.player.facing + Math.PI;
     this.ui.hideCutscene();
     this.ui.hideBossBar();
     this.audio.duckMusic(1);
@@ -845,6 +849,7 @@ export class Game {
       focus: new THREE.Vector3(p.x, (boss.height || 4) * 0.58, p.z),
     };
     this.activeBoss = boss;
+    this.manualLookTimer = 0;
     boss.attackTimer = 2.5;
     boss.yaw = Math.atan2(pp.x - p.x, pp.z - p.z);
     boss.group.rotation.y = boss.yaw;
@@ -1444,9 +1449,11 @@ export class Game {
     else if (input.wasPressed('KeyX')) this.setAllyMode('group');
     else if (input.wasPressed('KeyC')) this.setAllyMode('flee');
 
-    // camera look
+    // optional mouse orbit; auto-follow resumes shortly after you stop moving the mouse
     const look = input.consumeLook();
     const sens = 0.0026;
+    if (Math.abs(look.dx) > 0.01 || Math.abs(look.dy) > 0.01) this.manualLookTimer = 2.2;
+    this.manualLookTimer = Math.max(0, this.manualLookTimer - dt);
     this.cameraYaw -= look.dx * sens;
     this.cameraPitch = clamp(this.cameraPitch + look.dy * sens, 0.12, 1.05);
     this.cameraDist = clamp(this.cameraDist + look.wheel * 0.0025, 6.5, 13.5);
@@ -1489,6 +1496,20 @@ export class Game {
     if (wantChannel && nearAnimal && nearAnimal.alive) {
       nearAnimal.soothe(dt);
       if (nearAnimal.calm >= 100) this.saveAnimal(nearAnimal, { auto: false });
+    }
+
+    // -------------------- auto-trailing camera (tank controls)
+    if (player.alive && !this.dayEnding && this.manualLookTimer <= 0) {
+      const steering = input.isDown('KeyW') || input.isDown('KeyS')
+        || input.isDown('KeyA') || input.isDown('KeyD')
+        || input.isDown('ArrowUp') || input.isDown('ArrowDown')
+        || input.isDown('ArrowLeft') || input.isDown('ArrowRight');
+      this.cameraYaw = dampAngle(
+        this.cameraYaw,
+        player.facing + Math.PI,
+        steering ? 4.2 : 1.4,
+        dt,
+      );
     }
 
     // -------------------- polar chill aura (works on both factions)

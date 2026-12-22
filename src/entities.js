@@ -115,6 +115,7 @@ export class Enemy {
     this.warrenCooldown = def.summonInterval ? rand(2.4, 4.0) : 0;
     this.aimCast = null;
     this.aimMesh = null;
+    this.recoil = 0;
     this.snareTimer = (this.isHunter && def.snare) ? rand(2.5, 5.0) : 0;
     this.strafeDir = Math.random() < 0.5 ? 1 : -1;
     this.strafeTimer = rand(1.4, 3.2);
@@ -263,10 +264,12 @@ export class Enemy {
     this._cancelAim();
     this.aimCast = { t: 0, dur: 0.46, target };
     const g = this.game;
-    const geo = new THREE.CylinderGeometry(0.02, 0.02, 1, 5);
+    const geo = new THREE.CylinderGeometry(0.032, 0.032, 1, 5);
     geo.translate(0, 0.5, 0);
+    // Aim line is warning-red; the actual bolt/tracer uses the hunter's own
+    // projectile colour so "aiming" and "attack" lines never look alike.
     const mat = new THREE.MeshBasicMaterial({
-      color: 0xffc56a, transparent: true, opacity: 0.5,
+      color: 0xff4553, transparent: true, opacity: 0.78,
       blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
     });
     const mesh = new THREE.Mesh(geo, mat);
@@ -278,6 +281,8 @@ export class Enemy {
     const tp = target.group.position;
     this.yaw = Math.atan2(tp.x - p.x, tp.z - p.z);
     this.group.rotation.y = this.yaw;
+    // closing warning ring on the target while the red aim line charges
+    g.fx.ring({ x: tp.x, z: tp.z }, { color: 0xff5a55, from: 1.0, to: 0.35, duration: 0.46, opacity: 0.8 });
   }
 
   _updateAim(dt) {
@@ -312,8 +317,8 @@ export class Enemy {
         new THREE.Vector3(vx / len, vy / len, vz / len),
       );
       const prog = clamp(c.t / c.dur, 0, 1);
-      mesh.material.color.setHex(prog > 0.72 ? 0xff6a45 : 0xffc56a);
-      mesh.material.opacity = 0.3 + 0.22 * Math.sin(c.t * 34) + prog * 0.36;
+      mesh.material.color.setHex(prog > 0.72 ? 0xff1a24 : 0xff3d4c);
+      mesh.material.opacity = 0.58 + 0.18 * Math.sin(c.t * 34) + prog * 0.24;
     }
 
     if (c.t >= c.dur) {
@@ -605,6 +610,7 @@ export class Enemy {
     const surging = !this.isHunter && g.factions?.zombie?.surgeUntil > g.time;
     this.attackTimer -= dt * (drowsy ? 0.55 : 1) * (surging ? 1.15 : 1);
     if (this.attackAnim > 0) this.attackAnim = Math.max(0, this.attackAnim - dt);
+    if (this.recoil > 0) this.recoil = Math.max(0, this.recoil - dt);
     if (this.harpoonCooldown > 0) this.harpoonCooldown = Math.max(0, this.harpoonCooldown - dt * (drowsy ? 0.5 : 1));
 
     if (drowsy) {
@@ -641,8 +647,16 @@ export class Enemy {
     if (this.aimCast && !canAct) this._cancelAim();
     if (this.aimCast) {
       this._updateAim(dt);
+      const stillAiming = this.aimCast;
+      const aimP = stillAiming ? clamp(stillAiming.t / stillAiming.dur, 0, 1) : 0;
       const attackP = this.attackAnim > 0 ? 1 - this.attackAnim / this.attackAnimDur : -1;
-      if (!frozen) this.model.update(dt, time, { moving: false, attackP, drowsy });
+      if (!frozen) {
+        this.model.update(dt, time, {
+          moving: false, attackP, drowsy,
+          aiming: !!stillAiming, aimP,
+          recoil: this.recoil > 0 ? 1 - this.recoil / 0.22 : 0,
+        });
+      }
       this._updateBillboards(camera, frozen, drowsy);
       return;
     }
@@ -666,7 +680,12 @@ export class Enemy {
     if (this.harpoonCast) {
       this._updateHarpoonCast(dt);
       const attackP = this.attackAnim > 0 ? 1 - this.attackAnim / this.attackAnimDur : -1;
-      if (!frozen) this.model.update(dt, time, { moving: false, attackP, drowsy });
+      if (!frozen) {
+        this.model.update(dt, time, {
+          moving: false, attackP, drowsy,
+          recoil: this.recoil > 0 ? 1 - this.recoil / 0.22 : 0,
+        });
+      }
       this._updateBillboards(camera, frozen, drowsy);
       return;
     }
@@ -691,10 +710,12 @@ export class Enemy {
             this.snareTimer = (this.def.snareCooldown || 9.5) + rand(0, 2.5);
             this.attackTimer = this.attackCooldown * 0.7;
             this.attackAnim = this.attackAnimDur;
+            const muzzle = this._getMuzzleOrigin();
             g.projectiles.push(new Projectile(g, {
               owner: this,
-              x: p.x,
-              z: p.z,
+              x: muzzle.x,
+              y: muzzle.y,
+              z: muzzle.z,
               target: this.target,
               speed: 10.5,
               damage: this.damage * 0.4,
@@ -706,7 +727,7 @@ export class Enemy {
             }));
             g.audio.snare();
             g.fx.burst(
-              { x: p.x, y: 1.3, z: p.z },
+              { x: muzzle.x, y: muzzle.y, z: muzzle.z },
               { count: 6, color: 0xd8efb0, color2: 0xffffff, speed: 2.2, life: 0.3, size: 0.2, gravity: -2, up: 0.4, radius: 0.2 },
             );
           } else if (dist <= 2.4) {
@@ -816,7 +837,10 @@ export class Enemy {
 
     const attackP = this.attackAnim > 0 ? 1 - this.attackAnim / this.attackAnimDur : -1;
     if (!frozen) {
-      this.model.update(dt, time, { moving, attackP, drowsy });
+      this.model.update(dt, time, {
+        moving, attackP, drowsy,
+        recoil: this.recoil > 0 ? 1 - this.recoil / 0.22 : 0,
+      });
     }
     this.walked = moving;
     this._updateBillboards(camera, frozen, drowsy);
@@ -836,23 +860,50 @@ export class Enemy {
     }
   }
 
+  _getMuzzleOrigin() {
+    if (this.model && this.model.muzzle) {
+      this.group.updateMatrixWorld(true);
+      const v = new THREE.Vector3();
+      return this.model.muzzle.getWorldPosition(v);
+    }
+    const p = this.group.position;
+    return new THREE.Vector3(p.x, 1.35 + (this.isBoss ? 1.8 : 0), p.z);
+  }
+
   _fireProjectile(target) {
     const g = this.game;
     const p = this.group.position;
+    const muzzle = this._getMuzzleOrigin();
+    const color = this.def.projectileColor || 0xffc56a;
     g.projectiles.push(new Projectile(g, {
       owner: this,
-      x: p.x,
-      z: p.z,
+      x: muzzle.x,
+      y: muzzle.y,
+      z: muzzle.z,
       target,
       speed: this.def.projectileSpeed || 15,
       damage: this.damage,
-      color: this.def.projectileColor || 0xffc56a,
+      color,
     }));
+    this.recoil = 0.22;
+    // Bright attack tracer in the projectile's own colour (gold/green),
+    // deliberately distinct from the warning-red aiming line.
+    if (target && target.group) {
+      const dx = target.group.position.x - p.x;
+      const dz = target.group.position.z - p.z;
+      const dl = Math.hypot(dx, dz) || 1;
+      g.fx.beam(
+        { x: muzzle.x, z: muzzle.z },
+        { x: muzzle.x + (dx / dl) * 9.5, z: muzzle.z + (dz / dl) * 9.5 },
+        { color, duration: 0.14, radius: 0.022, opacity: 0.9 },
+      );
+    }
     g.audio.shot();
     g.fx.burst(
-      { x: p.x, y: 1.35, z: p.z },
-      { count: 4, color: this.def.projectileColor || 0xffc56a, color2: 0xffffff, speed: 2.2, life: 0.24, size: 0.18, gravity: 0, up: 0.2, radius: 0.15 },
+      { x: muzzle.x, y: muzzle.y, z: muzzle.z },
+      { count: 6, color, color2: 0xffffff, speed: 2.6, life: 0.24, size: 0.2, gravity: 0, up: 0.15, radius: 0.05 },
     );
+    g.fx.flashLight({ x: muzzle.x, z: muzzle.z }, color, 2.5, 0.12);
   }
 
   dispose() {
@@ -885,7 +936,7 @@ export class Hunter extends Enemy {
 
 export class Projectile {
   constructor(game, {
-    owner, x, z, target, speed = 15, damage = 8, color = 0xffc56a,
+    owner, x, y = 1.25, z, target, speed = 15, damage = 8, color = 0xffc56a,
     effect = null, effectDuration = 1.5, radius = 0.2, scale = 1,
   }) {
     this.game = game;
@@ -908,7 +959,7 @@ export class Projectile {
     this.mesh = new THREE.Mesh(geo, mat);
     this.group = new THREE.Group();
     this.group.add(this.mesh);
-    this.group.position.set(x, 1.25, z);
+    this.group.position.set(x, y, z);
     if (scale !== 1) this.mesh.scale.setScalar(scale);
     game.scene.add(this.group);
     this.dirX = 0;
@@ -942,7 +993,7 @@ export class Projectile {
     if (this.trailTimer <= 0) {
       this.trailTimer = 0.06;
       g.fx.burst(
-        { x: p.x, y: 1.25, z: p.z },
+        { x: p.x, y: p.y, z: p.z },
         { count: 1, color: this.color, color2: 0xffffff, speed: 0.5, speedMin: 0.05, life: 0.22, size: 0.16, gravity: 0, up: 0, radius: 0.05, drag: 1 },
       );
     }
@@ -963,7 +1014,8 @@ export class Projectile {
       const hitR = (this.target.radius || 0.6) + this.radius + 0.25;
       if (dist2D(p.x, p.z, tp.x, tp.z) < hitR) {
         if (this.target.isWild) {
-          g.poachAnimal(this.target, this.owner);
+          if (this.target.onHunterHit) this.target.onHunterHit(this.owner);
+          else g.poachAnimal(this.target, this.owner);
         } else {
           const invulnerable = this.target.isPlayer
             && (this.target.invuln > 0 || (this.target.dash && this.target.dash.active));
@@ -980,7 +1032,7 @@ export class Projectile {
           }
         }
         g.fx.burst(
-          { x: p.x, y: 1.2, z: p.z },
+          { x: p.x, y: p.y, z: p.z },
           { count: 6, color: this.color, color2: 0xffffff, speed: 2.8, life: 0.28, size: 0.2, gravity: -2, up: 0.4, radius: 0.2 },
         );
         this.alive = false;
@@ -1174,6 +1226,10 @@ export class WildAnimal {
 
     this.calm = 0;
     this.corruption = 0;
+    // Hunters need 2-3 hits to poach an animal, giving the bear time to intervene.
+    this.poachNeeded = species === 'wolf' ? 2 : 3;
+    this.poachHits = 0;
+    this.poachWarned = false;
     this.beingSoothed = false;
     this.inGrove = false;
     this.warned = false;
@@ -1198,6 +1254,9 @@ export class WildAnimal {
     this.barCorrupt = makeBar({ width: 1.25, height: 0.095, color: 0xc65b9f });
     this.barCorrupt.group.visible = false;
     game.scene.add(this.barCorrupt.group);
+    this.barPoach = makeBar({ width: 1.25, height: 0.095, color: 0xff9a5a });
+    this.barPoach.group.visible = false;
+    game.scene.add(this.barPoach.group);
 
     this.label = makeLabel(`${this.name}  ·  hold E to soothe`, {
       color: '#f4ead8', bg: 'rgba(7,12,14,0.76)', fontSize: 34, height: 0.28,
@@ -1211,7 +1270,7 @@ export class WildAnimal {
 
   onEnemyAttack(enemy) {
     if (enemy && enemy.faction === 'hunter') {
-      this.game.poachAnimal(this, enemy);
+      this.onHunterHit(enemy);
       return;
     }
     this.corrupt(enemy.infect || enemy.damage * 1.4 || 15, enemy);
@@ -1219,6 +1278,35 @@ export class WildAnimal {
 
   onZombieAttack(zombie) {
     this.onEnemyAttack(zombie);
+  }
+
+  onHunterHit(hunter) {
+    if (!this.alive || this.saved) return;
+    this.poachHits += 1;
+    this.panic = 1;
+    const g = this.game;
+    const p = this.group.position;
+    g.fx.burst(
+      { x: p.x, y: this.height * 0.6, z: p.z },
+      { count: 8, color: 0xff9a5a, color2: 0xffe0b0, speed: 2.8, life: 0.45, size: 0.25, gravity: -1.5, up: 1.0, radius: 0.35 },
+    );
+    if (!this.poachWarned) {
+      this.poachWarned = true;
+      g.ui.toast(`A hunter is trying to poach the ${this.name}!`, 'danger', 2.8);
+    }
+    if (this.poachHits >= this.poachNeeded) {
+      g.poachAnimal(this, hunter);
+      return;
+    }
+    g.audio.hit();
+    // startle the animal away from the hunter that just hit it
+    if (hunter && hunter.group) {
+      const dx = p.x - hunter.group.position.x;
+      const dz = p.z - hunter.group.position.z;
+      const dl = Math.hypot(dx, dz) || 1;
+      p.x += (dx / dl) * 0.7;
+      p.z += (dz / dl) * 0.7;
+    }
   }
 
   corrupt(amount, source) {
@@ -1327,19 +1415,22 @@ export class WildAnimal {
     this.inGrove = false;
 
     // billboards
-    const showBars = this.corruption > 0.5 || this.calm > 0.5;
+    const showBars = this.corruption > 0.5 || this.calm > 0.5 || this.poachHits > 0;
     this.barCalm.group.visible = showBars;
     this.barCorrupt.group.visible = showBars;
+    this.barPoach.group.visible = showBars;
     if (showBars) {
       this.barCalm.setFraction(this.calm / 100);
       this.barCorrupt.setFraction(this.corruption / 100);
+      this.barPoach.setFraction(1 - this.poachHits / this.poachNeeded);
       placeBillboard(this.barCalm.group, pos.x, this.height + 0.66, pos.z, camera);
       placeBillboard(this.barCorrupt.group, pos.x, this.height + 0.5, pos.z, camera);
+      placeBillboard(this.barPoach.group, pos.x, this.height + 0.34, pos.z, camera);
     }
 
     let playerDist = 99;
     if (playerPos) playerDist = dist2D(pos.x, pos.z, playerPos.x, playerPos.z);
-    const showLabel = playerDist < 10 || this.corruption > 0.5;
+    const showLabel = playerDist < 10 || this.corruption > 0.5 || this.poachHits > 0;
     this.label.visible = showLabel;
     if (showLabel) {
       this.label.position.set(pos.x, this.height + (showBars ? 0.82 : 0.58), pos.z);
@@ -1352,6 +1443,7 @@ export class WildAnimal {
     disposeObject(this.model.group);
     disposeBar(g.scene, this.barCalm);
     disposeBar(g.scene, this.barCorrupt);
+    disposeBar(g.scene, this.barPoach);
     disposeLabel(g.scene, this.label);
   }
 }

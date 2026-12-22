@@ -31,16 +31,21 @@ shaker — is synthesised live with the Web Audio API after your first click.
 
 | Input | Action |
 | --- | --- |
-| `W A S D` / arrows | Move (relative to the camera) |
-| Mouse | Look around (click the scene to capture the pointer; `Esc` pauses) |
-| Left click / `Space` / `J` | Claw swipe |
+| `W` / `S` (or `↑` / `↓`) | Move forward / back along the bear's facing |
+| `A` / `D` (or `←` / `→`) | Turn the bear left / right — the camera trails behind automatically |
+| Mouse | Optional free camera orbit (auto-follow re-centres behind the bear shortly after) |
+| Left click / `Space` / `J` | Claw swipe in the direction the bear is facing |
 | Right click / `F` / `K` | Form ability (2 charges; chain forms for Combos) |
-| `1` `2` `3` | Switch between the three forms chosen for tonight |
+| `1` `2` `3` | Switch directly to Form Slot 1, 2, or 3 |
 | `Q` | Cycle the three chosen forms |
 | Hold `E` near a wild animal | Soothe it: builds trust, cleanses infection, saves it for tomorrow |
 | `Z` / `X` / `C` | Command allies: **Aggression** / **Group** / **Flee** (or click the buttons in the allies panel when the cursor is free) |
 | `P` / `Esc` | Pause (Resume, Restart run, or Return to Menu) |
 | `M` | Mute |
+
+> **Camera:** controls are tank-style now — `W/S` move and `A/D` turn, while the camera smoothly
+> follows behind the bear (the old mouse-look is still available as an optional orbit and eases
+> back into place).
 
 ## The five forms
 
@@ -136,6 +141,27 @@ switches with a full transformation, particles, shockwave rings, light pulse and
 - **Arena bounds:** enemies stay inside the clearing's outer ring (slightly inside the bear's
   own movement limit), so ranged hunters and poachers can never kite themselves out of reach
   of the bear or its allies.
+- **Aim line vs attack line:** the hunter's aiming telegraph is a thick pulsing **warning-red**
+  line with a closing red ring on the target. The shot itself fires a bright tracer and bolt
+  in that hunter's **projectile colour** (amber for scouts, green for poachers, pale green for
+  snares), so the charging aim and the actual attack are easy to tell apart.
+- **Gun muzzle & aim animation:** bolts (and trapper snares) now spawn from a muzzle marker at
+  the tip of the hunter's weapon, not their chest. While aiming, ranged hunters shoulder the
+  crossbow/rifle, level their shooting arm, brace with the off-hand and lean in; firing kicks
+  the weapon back with recoil.
+- **Multi-hit poaching:** a hunter can no longer poach an animal in one hit. Wolves need
+  **2 hunter hits**, boars and elk need **3** (melee or ranged both count). Each hit shows an
+  orange poach bar under the animal and startles it away; finish the hits and the hunter
+  becomes well-fed, but you have a window to drive them off or save the animal first.
+
+## Minimap
+
+The round minimap panel in the top-right is always north-up (**N up, E right, S down,
+W left**) with a crosshair and cardinal ticks, so directions match the world:
+zombies are green dots, hunters are orange triangles, the Harebinder is a purple dot ringed
+in green, allies are gold/green dots, wild animals are cream dots, rabbits are tiny white
+specks, bamboo groves are green rings and banners, and DNA pickups are white diamonds. The
+white arrow is you, pointing in your facing direction; the outer ring marks your territory.
 
 ## How a night works
 
@@ -143,8 +169,11 @@ switches with a full transformation, particles, shockwave rings, light pulse and
    shown as cards, so the starting three fill a clean three-card row; hidden forms sit in a
    slim unlock note. When four or five forms are unlocked the cards wrap at **three per
    row** (for example 3 above and 2 below, centered) instead of cramming into one row.
-   Three slots are always selected — choosing another form swaps out Slot 1 — and locked
-   forms show what DNA sample will unlock them.
+   Slots are assigned explicitly: **click a form card, then press `1`, `2`, or `3`** (or
+   click the slot buttons that appear on the selected card) to put it in that battle slot.
+   Assigning a slotted form to another slot swaps them; assigning an unassigned form
+   replaces that slot's occupant. Three slots are always filled. In battle, keys `1/2/3`
+   switch straight to those slots, matching the numbers shown on the HUD form cards.
 2. Dusk settles for 1.6s, then night falls and the survival timer starts:
    **68s on Night 1, up to 104s on Night 10**.
 3. The Night Director keeps pressure on from both factions (with active caps and spawn
@@ -225,3 +254,10 @@ edge with shared cooldown, telegraphed aim lifecycles, scout bolt firing, trappe
 projectiles rooting the player with movement blocked until expiry; zombie bite Rot damage
 and HUD/overlay, zombie surge spawns with speed timer and HUD tag; and a full 10-night soak
 through to victory with no console errors.
+
+Latest pass verified: red aim line vs amber attack tracer colours, bolts spawning at the
+scout's weapon muzzle with recoil triggered, 3-hit boar poaching (alive after hit 1, poached
+after hit 3, hunter becomes well-fed), WASD tank movement and A/D turning with the camera
+auto-trailing and attack facing preserved, manual mouse look overriding briefly, loadout
+click-form + press-1/2/3 slot assignment, slot swapping, slot-button assignment and matching
+HUD card order, and the north-up minimap canvas rendering with N/E/S/W labels.

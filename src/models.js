@@ -1651,6 +1651,14 @@ export function createHumanoidHunter(kind, { dna = null, fat = 0 } = {}) {
     weaponGroup.add(dart);
   }
 
+  // Muzzle marker at the business end of each weapon: bullets spawn here.
+  const muzzle = new THREE.Object3D();
+  if (weapon === 'crossbow') muzzle.position.set(0, 0.03, 0.62);
+  else if (weapon === 'harpoon') muzzle.position.set(0, 0, 1.46);
+  else if (weapon === 'hammer') muzzle.position.set(0, 0, 1.0);
+  else muzzle.position.set(0, 0, 1.16);
+  weaponGroup.add(muzzle);
+
   addShadow(group);
   group.scale.setScalar(pal.scale * fatScale);
 
@@ -1659,9 +1667,12 @@ export function createHumanoidHunter(kind, { dna = null, fat = 0 } = {}) {
 
   return {
     group,
+    muzzle,
     height: 2.02 * pal.scale * fatScale,
     update(dt, time, anim = {}) {
-      const { moving = false, attackP = -1, drowsy = false } = anim;
+      const { moving = false, attackP = -1, drowsy = false, aiming = false, aimP = 0, recoil = 0 } = anim;
+      const aim = aiming ? clamp(aimP, 0, 1) : 0;
+      const recoilK = recoil > 0 ? Math.sin(clamp(recoil, 0, 1) * Math.PI) : 0;
       if (moving) phase += dt * (kind === 'warden' ? 4.9 : 7.2) * (drowsy ? 0.55 : 1);
 
       for (let i = 0; i < 2; i++) {
@@ -1674,39 +1685,50 @@ export function createHumanoidHunter(kind, { dna = null, fat = 0 } = {}) {
       torsoGroup.position.y = 1.24 + bob;
       torsoGroup.rotation.x = damp(
         torsoGroup.rotation.x,
-        (moving ? 0.08 : 0.02) + (drowsy ? 0.16 : 0),
+        (moving ? 0.08 : 0.02) + (drowsy ? 0.16 : 0) - aim * 0.045 + recoilK * 0.05,
         10,
         dt,
       );
       torsoGroup.rotation.z = moving ? Math.sin(phase) * 0.045 : Math.sin(time * 1.1) * 0.016;
 
-      // arms
+      // arms: the shooting arm levels the weapon while aiming, the off-hand
+      // comes across to brace it.
       armGroups[0].rotation.x = damp(
         armGroups[0].rotation.x,
-        baseArmX.left + (moving ? Math.sin(phase) * 0.28 : Math.sin(time * 1.8) * 0.06),
+        baseArmX.left + (moving ? Math.sin(phase) * 0.28 : Math.sin(time * 1.8) * 0.06) - aim * 0.92,
         10,
         dt,
       );
       armGroups[1].rotation.x = damp(
         armGroups[1].rotation.x,
-        baseArmX.right + (moving ? Math.sin(phase + 1) * 0.08 : Math.sin(time * 1.6) * 0.04),
+        baseArmX.right + (moving ? Math.sin(phase + 1) * 0.08 : Math.sin(time * 1.6) * 0.04) - aim * 0.44 + recoilK * 0.18,
         10,
         dt,
       );
+      armGroups[0].rotation.z = damp(armGroups[0].rotation.z, -0.18 + aim * 0.34, 10, dt);
+      armGroups[1].rotation.z = damp(armGroups[1].rotation.z, 0.14 - aim * 0.2, 10, dt);
 
+      // weapon pose: shoulder it when aiming, kick back on recoil, lunge on melee
+      let wx = (0.42 - 0.14 * aim) * bulk;
+      let wy = 0.07 + 0.12 * aim + Math.sin(time * 2.4) * 0.007 * aim;
+      let wz = 0.34 - 0.06 * aim;
       if (attackP >= 0) {
         const sw = Math.sin(clamp(attackP, 0, 1) * Math.PI);
         torsoGroup.position.z = sw * 0.16;
         torsoGroup.rotation.x += sw * 0.12;
         armGroups[1].rotation.x -= sw * (kind === 'warden' ? 0.9 : 0.28);
-        weaponGroup.position.z = 0.34 + sw * (kind === 'warden' ? 0.28 : 0.1);
+        wz += sw * (kind === 'warden' ? 0.28 : 0.1);
       } else {
         torsoGroup.position.z = damp(torsoGroup.position.z, 0, 18, dt);
-        weaponGroup.position.z = damp(weaponGroup.position.z, 0.34, 18, dt);
       }
+      if (recoilK > 0) wz -= recoilK * 0.14;
+      weaponGroup.position.x = damp(weaponGroup.position.x, wx, 12, dt);
+      weaponGroup.position.y = damp(weaponGroup.position.y, wy, 12, dt);
+      weaponGroup.position.z = damp(weaponGroup.position.z, wz, 22, dt);
+      weaponGroup.rotation.x = damp(weaponGroup.rotation.x, -recoilK * 0.1, 16, dt);
 
-      headGroup.rotation.x = Math.sin(time * 1.4 + phase * 0.1) * 0.035 + (drowsy ? 0.22 : 0);
-      headGroup.rotation.y = Math.sin(time * 0.6 + 1.7) * 0.08;
+      headGroup.rotation.x = Math.sin(time * 1.4 + phase * 0.1) * 0.035 + (drowsy ? 0.22 : 0) - aim * 0.07;
+      headGroup.rotation.y = Math.sin(time * 0.6 + 1.7) * 0.08 * (1 - aim * 0.75);
     },
   };
 }

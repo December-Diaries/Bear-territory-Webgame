@@ -50,6 +50,9 @@
           <button id="btn-mute" class="icon-btn glass" title="Mute (M)">♪</button>
           <button id="btn-pause" class="icon-btn glass" title="Pause (P)">❚❚</button>
         </div>
+        <div class="minimap-panel glass" title="Minimap — North is up, East right, South down, West left. Green: infected, orange: hunters, gold: allies, white arrow: you.">
+          <canvas id="minimap" width="184" height="184" aria-label="Minimap with North up, East right, South down and West left"></canvas>
+        </div>
         <div id="allies-panel" class="glass hidden">
           <div class="panel-title">Territory allies</div>
           <div id="pack-command" class="pack-command" role="group" aria-label="Ally commands">
@@ -105,19 +108,22 @@
         <div id="form-cards"></div>
         <div id="combo-hint" class="hidden"></div>
         <div class="action-hints">
+          <span><kbd>W</kbd><kbd>S</kbd> Move</span>
+          <span><kbd>A</kbd><kbd>D</kbd> Turn</span>
           <span><kbd>LMB</kbd> / <kbd>Space</kbd> Swipe</span>
-          <span><kbd>RMB</kbd> / <kbd>F</kbd> Ability (2 charges)</span>
-          <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> / <kbd>Q</kbd> Shift form</span>
+          <span><kbd>RMB</kbd> / <kbd>F</kbd> Ability</span>
+          <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> Form slots</span>
         </div>
       </div>
 
       <div class="hud-bottom-right glass controls-card">
-        <div class="panel-title">Night survival</div>
-        <div>Survive until dawn. Timers, not kills, end the night.</div>
-        <div>Harpooners appear from Night 4 — dodge or dash.</div>
-        <div>Chain different form abilities for Combos.</div>
-        <div><kbd>Z</kbd><kbd>X</kbd><kbd>C</kbd> Allies: Aggro / Group / Flee</div>
-        <div><kbd>E</kbd> Soothe wildlife <span class="dim">·</span> <kbd>P</kbd> Pause</div>
+        <div class="panel-title">Controls</div>
+        <div><kbd>W</kbd><kbd>S</kbd> Move <span class="dim">·</span> <kbd>A</kbd><kbd>D</kbd> Turn</div>
+        <div><kbd>Mouse</kbd> Orbit <span class="dim">· auto-follows the bear</span></div>
+        <div><kbd>LMB</kbd>/<kbd>Space</kbd> Swipe <span class="dim">·</span> <kbd>RMB</kbd>/<kbd>F</kbd> Ability</div>
+        <div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> Form slots <span class="dim">·</span> <kbd>Q</kbd> Cycle</div>
+        <div><kbd>E</kbd> Soothe <span class="dim">·</span> <kbd>Z</kbd><kbd>X</kbd><kbd>C</kbd> Allies</div>
+        <div><kbd>P</kbd> Pause <span class="dim">·</span> <kbd>M</kbd> Mute</div>
       </div>
     </div>
 
@@ -190,11 +196,12 @@
         <div class="eyebrow">The forest waits</div>
         <h2>Paused</h2>
         <div class="pause-controls">
-          <div><kbd>WASD</kbd><span>Move through the territory</span></div>
-          <div><kbd>Mouse</kbd><span>Look around</span></div>
-          <div><kbd>LMB</kbd> / <kbd>Space</kbd><span>Claw swipe</span></div>
+          <div><kbd>W</kbd> <kbd>S</kbd><span>Move forward / back</span></div>
+          <div><kbd>A</kbd> <kbd>D</kbd><span>Turn the bear — the camera follows behind automatically</span></div>
+          <div><kbd>Mouse</kbd><span>Orbit the camera freely for a moment</span></div>
+          <div><kbd>LMB</kbd> / <kbd>Space</kbd><span>Claw swipe in the direction you face</span></div>
           <div><kbd>RMB</kbd> / <kbd>F</kbd><span>Form ability — 2 charges, chain forms for Combos</span></div>
-          <div><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> / <kbd>Q</kbd><span>Switch between your chosen forms</span></div>
+          <div><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> / <kbd>Q</kbd><span>Switch to form Slot 1, 2, 3 (or cycle)</span></div>
           <div><kbd>E</kbd><span>Hold near an animal to soothe it</span></div>
           <div><kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd><span>Command allies: Aggression / Group / Flee</span></div>
           <div><span class="dim">Zombies rot &amp; surge; hunters sweep in squads, aim, snare &amp; poach.</span></div>
