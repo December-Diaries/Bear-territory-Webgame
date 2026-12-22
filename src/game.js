@@ -51,10 +51,7 @@ export class Game {
     this.fx = new FX(this.scene, this.camera, this.renderer, document.getElementById('float-layer'));
     this.fx.resize(window.innerWidth, window.innerHeight);
     this.audio = new AudioEngine();
-    this.input = new Input(canvas, {
-      onPause: () => this.onPauseKey(),
-      onUnlock: () => this.onPointerUnlock(),
-    });
+    this.input = new Input(canvas, { onPause: () => this.onPauseKey() });
     this.ui = new UI(this);
     this.player = new Player(this);
 
@@ -99,7 +96,6 @@ export class Game {
     this.cameraYaw = 0;
     this.cameraPitch = 0.42;
     this.cameraDist = 9.6;
-    this.manualLookTimer = 0;
     this.cameraTarget = new THREE.Vector3(0, 1.35, 1.5);
     this.titleYaw = 0.45;
     this.cinematicYaw = 0;
@@ -109,7 +105,6 @@ export class Game {
     this.groanTimer = 3;
     this.hunterTimer = 5;
     this._harpoonToastAt = -999;
-    this.ignoreNextUnlock = false;
 
     // boss cutscene / cinematic camera
     this.activeBoss = null;
@@ -218,28 +213,10 @@ export class Game {
     else if (this.state === 'paused') this.resume();
   }
 
-  onPointerUnlock() {
-    if (this.ignoreNextUnlock) {
-      this.ignoreNextUnlock = false;
-      return;
-    }
-    if (this.state === 'playing') this.pause();
-  }
-
-  releasePointer() {
-    if (this.input.locked) {
-      this.ignoreNextUnlock = true;
-      this.input.exitLock();
-    } else {
-      this.ignoreNextUnlock = false;
-    }
-  }
-
   pause() {
     if (this.state !== 'playing' || this.cutscene) return;
     this.state = 'paused';
     this.input.enabled = false;
-    this.releasePointer();
     this.ui.updateChannelPrompt(null, this.player);
     this.ui.showPause();
   }
@@ -250,9 +227,7 @@ export class Game {
     this.audio.click();
     this.state = 'playing';
     this.input.enabled = true;
-    this.ignoreNextUnlock = false;
     this.ui.hidePause();
-    this.input.requestLock();
   }
 
   returnToMenu() {
@@ -268,7 +243,6 @@ export class Game {
     this.ui.hideBossBar();
     this.audio.duckMusic(1);
     this.input.enabled = false;
-    this.releasePointer();
     this.input.endFrame();
     this.ui.updateChannelPrompt(null, this.player);
     this.clearWorldEntities();
@@ -363,10 +337,8 @@ export class Game {
     this.cameraYaw = 0;
     this.cameraPitch = 0.42;
     this.cameraDist = 9.6;
-    this.manualLookTimer = 0;
     this.cameraTarget.set(this.player.group.position.x, 1.35, this.player.group.position.z);
 
-    this.ignoreNextUnlock = false;
     this.input.enabled = false;
     this.state = 'loadout';
     this.ui.setMuted(this.muted);
@@ -379,7 +351,6 @@ export class Game {
     this.pendingNextDay = day;
     this.state = 'loadout';
     this.input.enabled = false;
-    this.releasePointer();
     this.ui.updateChannelPrompt(null, this.player);
     this.ui.showHud(false);
     this.ui.hideAllOverlays();
@@ -402,8 +373,6 @@ export class Game {
     this.audio.init();
     this.audio.startAmbient();
     this.input.enabled = true;
-    this.ignoreNextUnlock = false;
-    this.input.requestLock();
     this.state = 'playing';
     this.startDay(this.pendingNextDay || 1);
   }
@@ -418,7 +387,6 @@ export class Game {
     this.activeBoss = null;
     this.cameraReturn = 0;
     this.heartbeatTimer = 0.3;
-    this.manualLookTimer = 0;
     this.cameraYaw = this.player.facing + Math.PI;
     this.ui.hideCutscene();
     this.ui.hideBossBar();
@@ -849,7 +817,6 @@ export class Game {
       focus: new THREE.Vector3(p.x, (boss.height || 4) * 0.58, p.z),
     };
     this.activeBoss = boss;
-    this.manualLookTimer = 0;
     boss.attackTimer = 2.5;
     boss.yaw = Math.atan2(pp.x - p.x, pp.z - p.z);
     boss.group.rotation.y = boss.yaw;
@@ -1221,7 +1188,6 @@ export class Game {
     if (this.day >= this.maxDays) {
       this.state = 'victory';
       this.input.enabled = false;
-      this.releasePointer();
       this.ui.showHud(false);
       this.audio.victory();
       const totalTrust = this.roster.reduce((s, e) => s + e.trust, 0);
@@ -1240,7 +1206,6 @@ export class Game {
     } else {
       this.state = 'reward';
       this.input.enabled = false;
-      this.releasePointer();
       this.ui.showHud(false);
       this.audio.reward();
       this.ui.showReward({
@@ -1273,7 +1238,6 @@ export class Game {
     this.ui.hideBossBar();
     this.audio.duckMusic(1);
     this.input.enabled = false;
-    this.releasePointer();
     this.ui.updateChannelPrompt(null, this.player);
     this.ui.showHud(false);
     this.audio.defeat();
@@ -1449,11 +1413,9 @@ export class Game {
     else if (input.wasPressed('KeyX')) this.setAllyMode('group');
     else if (input.wasPressed('KeyC')) this.setAllyMode('flee');
 
-    // optional mouse orbit; auto-follow resumes shortly after you stop moving the mouse
+    // Optional mouse drag-orbit and wheel zoom (no pointer lock needed)
     const look = input.consumeLook();
     const sens = 0.0026;
-    if (Math.abs(look.dx) > 0.01 || Math.abs(look.dy) > 0.01) this.manualLookTimer = 2.2;
-    this.manualLookTimer = Math.max(0, this.manualLookTimer - dt);
     this.cameraYaw -= look.dx * sens;
     this.cameraPitch = clamp(this.cameraPitch + look.dy * sens, 0.12, 1.05);
     this.cameraDist = clamp(this.cameraDist + look.wheel * 0.0025, 6.5, 13.5);
@@ -1496,20 +1458,6 @@ export class Game {
     if (wantChannel && nearAnimal && nearAnimal.alive) {
       nearAnimal.soothe(dt);
       if (nearAnimal.calm >= 100) this.saveAnimal(nearAnimal, { auto: false });
-    }
-
-    // -------------------- auto-trailing camera (tank controls)
-    if (player.alive && !this.dayEnding && this.manualLookTimer <= 0) {
-      const steering = input.isDown('KeyW') || input.isDown('KeyS')
-        || input.isDown('KeyA') || input.isDown('KeyD')
-        || input.isDown('ArrowUp') || input.isDown('ArrowDown')
-        || input.isDown('ArrowLeft') || input.isDown('ArrowRight');
-      this.cameraYaw = dampAngle(
-        this.cameraYaw,
-        player.facing + Math.PI,
-        steering ? 4.2 : 1.4,
-        dt,
-      );
     }
 
     // -------------------- polar chill aura (works on both factions)

@@ -31,9 +31,8 @@ shaker — is synthesised live with the Web Audio API after your first click.
 
 | Input | Action |
 | --- | --- |
-| `W` / `S` (or `↑` / `↓`) | Move forward / back along the bear's facing |
-| `A` / `D` (or `←` / `→`) | Turn the bear left / right — the camera trails behind automatically |
-| Mouse | Optional free camera orbit (auto-follow re-centres behind the bear shortly after) |
+| `W A S D` / arrows | Move relative to the camera; the bear smoothly turns toward its travel direction |
+| Mouse drag | Optional free camera orbit; release to keep that view (no pointer lock or click-to-capture) |
 | Left click / `Space` / `J` | Claw swipe in the direction the bear is facing |
 | Right click / `F` / `K` | Form ability (2 charges; chain forms for Combos) |
 | `1` `2` `3` | Switch directly to Form Slot 1, 2, or 3 |
@@ -43,9 +42,11 @@ shaker — is synthesised live with the Web Audio API after your first click.
 | `P` / `Esc` | Pause (Resume, Restart run, or Return to Menu) |
 | `M` | Mute |
 
-> **Camera:** controls are tank-style now — `W/S` move and `A/D` turn, while the camera smoothly
-> follows behind the bear (the old mouse-look is still available as an optional orbit and eases
-> back into place).
+> **Camera & controls:** there is no pointer lock or click-to-capture. `WASD` moves relative to
+> the camera and the bear smoothly turns toward its travel direction, so pressing `A/D` strafes
+> left/right without spinning the camera (no motion sickness). The camera follows the bear's
+> position automatically and can be orbited with an optional mouse drag. Holding the mouse
+> still while clicking swipes; dragging orbits the camera instead.
 
 ## The five forms
 
@@ -214,7 +215,7 @@ src/
                       lights, damage numbers, camera shake
   ui.js               HUD, loadout, form cards/charges, combo hint, toasts, banners
   audio.js            procedural Web Audio sound effects and ambient wind
-  input.js            keyboard, mouse, pointer lock with drag-to-look fallback
+  input.js            keyboard + mouse; click to swipe, drag to orbit (no pointer lock)
   config.js           forms, combo table, factions, enemy stats, rewards, scaling
   utils.js            small math helpers
 ```
@@ -257,7 +258,7 @@ through to victory with no console errors.
 
 Latest pass verified: red aim line vs amber attack tracer colours, bolts spawning at the
 scout's weapon muzzle with recoil triggered, 3-hit boar poaching (alive after hit 1, poached
-after hit 3, hunter becomes well-fed), WASD tank movement and A/D turning with the camera
-auto-trailing and attack facing preserved, manual mouse look overriding briefly, loadout
-click-form + press-1/2/3 slot assignment, slot swapping, slot-button assignment and matching
-HUD card order, and the north-up minimap canvas rendering with N/E/S/W labels.
+after hit 3, hunter becomes well-fed), camera-relative WASD strafing with smooth bear turning
+and a stationary camera (no pointer lock, mouse drag orbit only), loadout click-form +
+press-1/2/3 slot assignment, slot swapping, slot-button assignment and matching HUD card
+order, and the north-up minimap canvas rendering with N/E/S/W labels.

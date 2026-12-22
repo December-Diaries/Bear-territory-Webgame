@@ -1,11 +1,11 @@
-// Keyboard + mouse input. Supports pointer lock for mouse-look, with a
-// drag-to-look fallback when pointer lock is unavailable.
+// Keyboard + mouse input. No pointer lock: click or tap the left button to
+// attack, or drag while holding it to orbit the camera (WASD moves relative
+// to the camera, and the camera follows the bear's position automatically).
 
 export class Input {
-  constructor(canvas, { onPause, onUnlock } = {}) {
+  constructor(canvas, { onPause } = {}) {
     this.canvas = canvas;
     this.onPause = onPause || (() => {});
-    this.onUnlock = onUnlock || (() => {});
     this.enabled = false;
 
     this.keys = new Set();
@@ -15,7 +15,6 @@ export class Input {
     this.mouseDY = 0;
     this.wheel = 0;
 
-    this.locked = false;
     this.leftDown = false;
     this.dragging = false;
     this.dragDist = 0;
@@ -34,8 +33,8 @@ export class Input {
         this.onPause();
         return;
       }
-      if (e.code === 'Escape' && !this.locked) {
-        this.onPause();
+      if (e.code === 'Escape') {
+        if (!e.repeat) this.onPause();
         return;
       }
       if (!this.enabled) return;
@@ -61,15 +60,11 @@ export class Input {
     this.canvas.addEventListener('mousedown', (e) => {
       if (!this.enabled) return;
       if (e.button === 0) {
-        if (this.locked) {
-          this.attackQueued = true;
-        } else {
-          this.leftDown = true;
-          this.dragging = false;
-          this.dragDist = 0;
-          this.lastX = e.clientX;
-          this.lastY = e.clientY;
-        }
+        this.leftDown = true;
+        this.dragging = false;
+        this.dragDist = 0;
+        this.lastX = e.clientX;
+        this.lastY = e.clientY;
       } else if (e.button === 2) {
         this.abilityQueued = true;
         e.preventDefault();
@@ -77,26 +72,21 @@ export class Input {
     });
 
     window.addEventListener('mousemove', (e) => {
-      if (!this.enabled) return;
-      if (this.locked) {
-        this.mouseDX += e.movementX || 0;
-        this.mouseDY += e.movementY || 0;
-      } else if (this.leftDown) {
-        const dx = e.clientX - this.lastX;
-        const dy = e.clientY - this.lastY;
-        this.lastX = e.clientX;
-        this.lastY = e.clientY;
-        this.dragDist += Math.abs(dx) + Math.abs(dy);
-        if (this.dragDist > 5) this.dragging = true;
-        if (this.dragging) {
-          this.mouseDX += dx;
-          this.mouseDY += dy;
-        }
+      if (!this.enabled || !this.leftDown) return;
+      const dx = e.clientX - this.lastX;
+      const dy = e.clientY - this.lastY;
+      this.lastX = e.clientX;
+      this.lastY = e.clientY;
+      this.dragDist += Math.abs(dx) + Math.abs(dy);
+      if (this.dragDist > 5) this.dragging = true;
+      if (this.dragging) {
+        this.mouseDX += dx;
+        this.mouseDY += dy;
       }
     });
 
     window.addEventListener('mouseup', (e) => {
-      if (e.button === 0 && !this.locked && this.leftDown) {
+      if (e.button === 0 && this.leftDown) {
         this.leftDown = false;
         if (this.enabled && !this.dragging) this.attackQueued = true;
         this.dragging = false;
@@ -108,30 +98,6 @@ export class Input {
       this.wheel += e.deltaY;
       e.preventDefault();
     }, { passive: false });
-
-    this.canvas.addEventListener('click', () => {
-      if (this.enabled && !this.locked) this.requestLock();
-    });
-
-    document.addEventListener('pointerlockchange', () => {
-      const wasLocked = this.locked;
-      this.locked = document.pointerLockElement === this.canvas;
-      if (wasLocked && !this.locked) this.onUnlock();
-    });
-  }
-
-  requestLock() {
-    if (this.locked) return;
-    try {
-      const res = this.canvas.requestPointerLock?.();
-      if (res && typeof res.catch === 'function') res.catch(() => {});
-    } catch { /* pointer lock may be unavailable */ }
-  }
-
-  exitLock() {
-    if (document.pointerLockElement === this.canvas) {
-      try { document.exitPointerLock(); } catch { /* ignore */ }
-    }
   }
 
   isDown(code) {
