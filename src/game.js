@@ -4,20 +4,20 @@ import {
   dailyWildAnimals, FORMS, DEFAULT_FORMS, DNA_DROP_INFO, FACTIONS,
   HARPOON_FIRST_DAY, HARPOON_SECOND_DAY, DUSK_DURATION, MAX_FACTION_ROSTER,
   ALLY_EVOLVE_TRUST, MAX_XP, HUNTER_FAT_MAX, zombieTypePool, rollMarketOffers, DAWN_RECOVERY,
-} from './config.js?v=20261222v';
+} from './config.js?v=20261222w';
 import {
   clamp, damp, dampAngle, easeOutCubic, lerp, smoothstep, rand, randInt, dist2D, TAU, weighted,
-} from './utils.js?v=20261222v';
-import { World } from './world.js?v=20261222v';
-import { FX } from './fx.js?v=20261222v';
-import { AudioEngine } from './audio.js?v=20261222v';
-import { Input } from './input.js?v=20261222v';
-import { Player } from './bear.js?v=20261222v';
+} from './utils.js?v=20261222w';
+import { World } from './world.js?v=20261222w';
+import { FX } from './fx.js?v=20261222w';
+import { AudioEngine } from './audio.js?v=20261222w';
+import { Input } from './input.js?v=20261222w';
+import { Player } from './bear.js?v=20261222w';
 import {
   Zombie, Hunter, WildAnimal, Ally, Rabbit, Bird, NightDirector,
   Projectile, BambooWall, DnaPickup,
-} from './entities.js?v=20261222v';
-import { UI } from './ui.js?v=20261222v';
+} from './entities.js?v=20261222w';
+import { UI } from './ui.js?v=20261222w';
 
 const DAY_TITLES = [
   'The First Night',
@@ -642,6 +642,9 @@ export class Game {
     if (enemy.faction === 'hunter') this.stats.huntersKilled++;
     else this.stats.zombiesKilled++;
     if (enemy.isBoss) this.onBossDefeated(enemy);
+    if (enemy.isMinion) {
+      this.ui.toast("The Marshal's Executioner is slain!", 'good', 2.8);
+    }
 
     if (enemy.dna) {
       const info = DNA_DROP_INFO[enemy.dna];
@@ -1018,7 +1021,7 @@ export class Game {
   // Zombie Boss: The Harebinder
   // ======================================================================
 
-  spawnBoss(type) {
+  spawnBoss(type, faction = 'zombie') {
     const pp = this.player.group.position;
     let bestX = 0;
     let bestZ = 0;
@@ -1032,13 +1035,32 @@ export class Game {
       if (d > bestD) { bestD = d; bestX = x; bestZ = z; }
       if (d > 19) break;
     }
-    const boss = this.spawnEnemyAt('zombie', type, bestX, bestZ, { day: this.day });
+    const boss = this.spawnEnemyAt(faction, type, bestX, bestZ, { day: this.day });
+    if (boss.def && boss.def.minionType) {
+      const a = Math.atan2(pp.x - bestX, pp.z - bestZ) + 0.85;
+      let mx = bestX + Math.sin(a) * 2.7;
+      let mz = bestZ + Math.cos(a) * 2.7;
+      const mr = Math.hypot(mx, mz);
+      const lim = TERRITORY_RADIUS - 2.2;
+      if (mr > lim) { mx *= lim / mr; mz *= lim / mr; }
+      const minion = this.spawnEnemyAt('hunter', boss.def.minionType, mx, mz, { day: this.day });
+      minion.spawnT = 1;
+      minion.group.scale.setScalar(1);
+      minion.bossOwner = boss;
+      minion.yaw = Math.atan2(pp.x - mx, pp.z - mz);
+      minion.group.rotation.y = minion.yaw;
+      boss.minion = minion;
+    }
     this.startBossCutscene(boss);
     return boss;
   }
 
   startBossCutscene(boss) {
     if (!boss || this.cutscene) return;
+    if (boss.faction === 'hunter') {
+      this.startHunterBossCutscene(boss);
+      return;
+    }
     const p = boss.group.position;
     const pp = this.player.group.position;
     const toPlayer = Math.atan2(pp.x - p.x, pp.z - p.z);
@@ -1107,6 +1129,10 @@ export class Game {
   updateBossCutscene(dt) {
     const c = this.cutscene;
     if (!c) return;
+    if (c.kind === 'hunter') {
+      this.updateHunterBossCutscene(dt);
+      return;
+    }
     c.t += dt;
     const boss = c.boss;
     const g = this;
@@ -1267,6 +1293,168 @@ export class Game {
     }
   }
 
+  startHunterBossCutscene(boss) {
+    const p = boss.group.position;
+    const pp = this.player.group.position;
+    const toPlayer = Math.atan2(pp.x - p.x, pp.z - p.z);
+    const angle = (Math.abs(pp.x - p.x) + Math.abs(pp.z - p.z) < 0.5)
+      ? Math.random() * TAU
+      : toPlayer + 0.95;
+    const faceYaw = Math.atan2(pp.x - p.x, pp.z - p.z);
+    this.cutscene = {
+      kind: 'hunter',
+      t: 0,
+      dur: 4.2,
+      boss,
+      angle,
+      faceYaw,
+      actionShown: false,
+      spinStarted: false,
+      fxTimer: 0,
+      camStart: this.camera.position.clone(),
+      focus: new THREE.Vector3(p.x, 2.3, p.z),
+    };
+    this.activeBoss = boss;
+    boss.attackTimer = 2.2;
+    boss.yaw = faceYaw;
+    boss.group.rotation.y = boss.yaw;
+    if (boss.minion && boss.minion.alive) {
+      boss.minion.yaw = faceYaw;
+      boss.minion.group.rotation.y = faceYaw;
+    }
+    this.input.enabled = false;
+    this.input.endFrame();
+    this.ui.updateChannelPrompt(null, this.player);
+    this.ui.showCutscene({
+      kicker: `Night ${this.day} · Hunter Boss`,
+      title: boss.def.bossName || 'The Iron Marshal',
+      sub: boss.def.bossTitle || 'Cavalry Commander',
+    });
+    this.audio.hunterBossEntry();
+    this.audio.duckMusic(0.25);
+    this.fx.shake(0.36);
+    this.fx.ring({ x: p.x, z: p.z }, { color: 0xffc56a, from: 0.6, to: 7.5, duration: 0.9, opacity: 0.9 });
+    this.fx.ring({ x: p.x, z: p.z }, { color: 0xff6a4a, from: 0.3, to: 4.2, duration: 0.65, opacity: 0.8 });
+    this.fx.burst(
+      { x: p.x, y: 2.4, z: p.z },
+      { count: 38, color: 0xffd27a, color2: 0xffffff, speed: 7.2, speedMin: 1.0, life: 0.95, size: 0.34, gravity: -1.4, up: 1.7, radius: 1.0 },
+    );
+    this.fx.flashLight({ x: p.x, z: p.z }, 0xffc56a, 13, 0.65);
+  }
+
+  updateHunterBossCutscene(dt) {
+    const c = this.cutscene;
+    if (!c) return;
+    c.t += dt;
+    const boss = c.boss;
+    const p = boss.group.position;
+    const height = boss.height || 4;
+    const time = this.time;
+
+    this.world.update(dt, time);
+    this.fx.update(dt, time);
+
+    if (boss.spawnT < 1) {
+      boss.spawnT = Math.min(1, boss.spawnT + dt / 0.78);
+      boss.group.scale.setScalar(0.3 + 0.7 * easeOutCubic(boss.spawnT));
+    }
+    if (boss.attackAnim > 0) boss.attackAnim = Math.max(0, boss.attackAnim - dt);
+
+    const intro = easeOutCubic(clamp(c.t / 0.85, 0, 1));
+    const drift = clamp(c.t / c.dur, 0, 1);
+    const pull = smoothstep(clamp((c.t - 1.45) / 0.95, 0, 1));
+    const angle = c.angle + drift * 0.22;
+    const pitch = 0.14;
+    const introDist = 8.2;
+    const dist = lerp(introDist, 11.8, pull);
+    const focusMainY = Math.max(2.8, height * 0.62);
+    const camX = p.x + Math.sin(angle) * Math.cos(pitch) * dist;
+    const camZ = p.z + Math.cos(angle) * Math.cos(pitch) * dist;
+    const camY = lerp(focusMainY, 2.25, pull) + Math.sin(pitch) * dist;
+    this._desiredCam.set(camX, Math.max(1.5, camY), camZ);
+    this.camera.position.lerpVectors(c.camStart, this._desiredCam, intro);
+    c.focus.x = damp(c.focus.x, p.x, 8, dt);
+    c.focus.y = damp(c.focus.y, lerp(focusMainY, 2.2, pull), 8, dt);
+    c.focus.z = damp(c.focus.z, p.z, 8, dt);
+    this.camera.lookAt(c.focus);
+    this.fx.applyShake(this.camera);
+
+    // Keep the horse angled slightly toward the camera so the white horse,
+    // rider and long minigun read in a 3/4 cinematic profile.
+    boss.yaw = dampAngle(boss.yaw, c.faceYaw + 0.14, 4.5, dt);
+    boss.group.rotation.y = boss.yaw;
+
+    const rear = Math.sin(clamp(c.t / 1.15, 0, 1) * Math.PI);
+    const spin = c.t > 1.55 ? Math.min(1, (c.t - 1.55) / 0.5) : 0;
+    const firingRev = c.t > 2.28 ? 0.75 + Math.abs(Math.sin(time * 26)) * 0.25 : 0;
+    boss.model.update(dt, time, {
+      moving: false,
+      spin,
+      recoil: firingRev,
+      rearing: rear,
+      aiming: spin > 0.1,
+    });
+
+    if (boss.minion && boss.minion.alive) {
+      boss.minion.yaw = dampAngle(boss.minion.yaw, c.faceYaw + 0.2, 5, dt);
+      boss.minion.group.rotation.y = boss.minion.yaw;
+      boss.minion.model.update(dt, time, { moving: false });
+    }
+
+    if (!c.actionShown && c.t >= 1.55) {
+      c.actionShown = true;
+      this.ui.setCutsceneAction(true);
+    }
+    if (spin > 0 && !c.spinStarted) {
+      c.spinStarted = true;
+      this.audio.minigunSpin();
+    }
+    if (spin > 0.2) {
+      c.fxTimer -= dt;
+      if (c.fxTimer <= 0) {
+        c.fxTimer = 0.07;
+        const mz = boss._getMuzzleOrigin();
+        this.fx.burst(
+          { x: mz.x, y: mz.y, z: mz.z },
+          { count: 3, color: 0xffd27a, color2: 0xffffff, speed: 3.8, life: 0.22, size: 0.24, gravity: 0, up: 0.2, radius: 0.08 },
+        );
+        if (!c.recoilSfx) {
+          c.recoilSfx = true;
+          this.audio.minigunShot();
+        }
+      }
+    }
+
+    if (c.t >= c.dur) {
+      if (boss.minion && boss.minion.alive) {
+        boss.minion.spawnT = 1;
+        boss.minion.group.scale.setScalar(1);
+      }
+      this.ui.hideCutscene();
+      this.cutscene = null;
+      this.cameraReturn = 0.9;
+      this.input.enabled = true;
+      this.input.endFrame();
+      this.player.rootTimer = 0;
+      this.player.harpoonPull = null;
+      this.player.invuln = Math.max(this.player.invuln, 1.0);
+      for (const e of this.enemies) {
+        if (e.harpoonCast) e.harpoonCast = null;
+      }
+      this.audio.duckMusic(1);
+      const minionLine = boss.minion && boss.minion.alive
+        ? ' His Executioner is hunting your allies!'
+        : '';
+      this.ui.toast(
+        `${boss.def.bossName || 'The Iron Marshal'} rides into the territory!${minionLine}`,
+        'danger',
+        4.4,
+      );
+    } else {
+      this.input.endFrame();
+    }
+  }
+
   convertAllRabbits(boss) {
     let count = 0;
     for (const r of [...this.rabbits]) {
@@ -1333,23 +1521,56 @@ export class Game {
     }
   }
 
+  despawnMinion(minion, { silent = false } = {}) {
+    if (!minion || !minion.alive) return;
+    minion.alive = false;
+    minion.targetable = false;
+    minion.retreatDone = true;
+    minion.minionCast = null;
+    const p = minion.group.position;
+    this.fx.ring({ x: p.x, z: p.z }, { color: 0xffc56a, from: 0.4, to: 2.8, duration: 0.5, opacity: 0.8 });
+    this.fx.burst(
+      { x: p.x, y: 1.0, z: p.z },
+      { count: 26, color: 0xffc56a, color2: 0xfff0d0, speed: 3.8, life: 0.75, size: 0.3, gravity: -1.5, up: 1.2, radius: 0.5 },
+    );
+    if (minion.label) minion.label.visible = false;
+    if (minion.bar && minion.bar.group) minion.bar.group.visible = false;
+    if (!silent) {
+      this.ui.toast("The Marshal's Executioner vanishes — his work is done.", 'info', 2.8);
+      this.audio.reward();
+    }
+  }
+
   onBossDefeated(boss) {
     const p = boss.group.position;
-    this.fx.ring({ x: p.x, z: p.z }, { color: 0xa8ff6b, from: 0.7, to: 10.5, duration: 0.9, opacity: 0.9 });
-    this.fx.ring({ x: p.x, z: p.z }, { color: 0xcf6dff, from: 0.4, to: 7.2, duration: 0.7, opacity: 0.8 });
+    const hunterBoss = boss.faction === 'hunter';
+    const c1 = hunterBoss ? 0xffc56a : 0xa8ff6b;
+    const c2 = hunterBoss ? 0xff6a4a : 0xcf6dff;
+    this.fx.ring({ x: p.x, z: p.z }, { color: c1, from: 0.7, to: 10.5, duration: 0.9, opacity: 0.9 });
+    this.fx.ring({ x: p.x, z: p.z }, { color: c2, from: 0.4, to: 7.2, duration: 0.7, opacity: 0.8 });
     this.fx.burst(
       { x: p.x, y: 2.0, z: p.z },
-      { count: 64, color: 0xa8ff6b, color2: 0xcf6dff, speed: 10, speedMin: 1.5, life: 1.2, size: 0.46, gravity: -1.0, up: 2.2, radius: 1.2 },
+      { count: 64, color: c1, color2: c2, speed: 10, speedMin: 1.5, life: 1.2, size: 0.46, gravity: -1.0, up: 2.2, radius: 1.2 },
     );
-    this.fx.flashLight(p, 0x9cff72, 18, 0.8);
+    this.fx.flashLight(p, hunterBoss ? 0xffc56a : 0x9cff72, 18, 0.8);
     this.fx.shake(0.85);
     this.audio.bossDown();
+    if (boss.minion && boss.minion.alive) this.despawnMinion(boss.minion, { silent: true });
     this.player.healQuiet(15);
     this.stats.bosses = (this.stats.bosses || 0) + 1;
     this.activeBoss = null;
     this.ui.hideBossBar();
-    this.ui.toast('The Harebinder is slain — the warren falls silent. (+15 health)', 'gold', 4.4);
-    this.ui.banner('Zombie Boss slain', 'The Harebinder falls', 'The infected lose their shepherd.', 2.8);
+    if (hunterBoss) {
+      this.ui.toast(
+        `${boss.def.bossName || 'The Iron Marshal'} is slain — his company scatters. (+15 health)`,
+        'gold',
+        4.4,
+      );
+      this.ui.banner('Hunter Boss slain', `${boss.def.bossName || 'The Iron Marshal'} falls`, 'The hunters lose their commander.', 2.8);
+    } else {
+      this.ui.toast('The Harebinder is slain — the warren falls silent. (+15 health)', 'gold', 4.4);
+      this.ui.banner('Zombie Boss slain', 'The Harebinder falls', 'The infected lose their shepherd.', 2.8);
+    }
   }
 
   // ======================================================================
@@ -1469,6 +1690,9 @@ export class Game {
     this.activeBoss = null;
     this.audio.duckMusic(1);
     this.audio.dawn();
+    for (const e of [...this.enemies]) {
+      if (e.alive && e.isMinion) this.despawnMinion(e, { silent: true });
+    }
 
     // collect any DNA samples still lying around before the dawn roll
     for (const p of [...this.pickups]) {
@@ -1479,7 +1703,7 @@ export class Game {
     const survivorNotes = [];
     for (const facId of ['zombie', 'hunter']) {
       const faction = this.factions[facId];
-      const alive = this.enemies.filter((e) => e.alive && e.faction === facId && !e.retreatDone);
+      const alive = this.enemies.filter((e) => e.alive && e.faction === facId && !e.isMinion && !e.retreatDone);
       faction.survivorsLastNight = alive.length;
 
       const survivors = alive.map((e) => ({

@@ -149,6 +149,18 @@ switches with a full transformation, particles, shockwave rings, light pulse and
     caught you get a prominent **`Trapped! Immobilized`** alert with countdown, a danger
     toast, floating `TRAPPED!` text and HUD status (`Snared`). You can still swipe, morph or
     shadow-dash free.
+  - **Hunter Boss — The Iron Marshal:** rides in on **Night 6** with a ~4.2s cinematic
+    cutscene (letterbox, hero orbit, title card, ducked music and a dedicated heavy-hitting
+    entry theme of galloping hooves, brass fanfare and minigun spin-up). He is a white
+    **horse-mounted commander in a cowboy hat** wielding a six-barrel **minigun**: after a
+    0.68s spin-up telegraph he fires a 16-round burst (0.075s spacing, 6 damage/round before
+    day scaling) in a straight stream you can sidestep, then cools down ~2.7–3.7s while
+    circling on horseback. His health bar is labelled **Hunter Boss**.
+    - **Minion — Marshal's Executioner:** spawns beside him. It ignores the bear and cycles
+      through your living allies **one by one**: a 0.55s harpoon wind-up drags an ally in,
+      then it closes and kills that ally in **one melee strike** (`EXECUTED!`), moving to the
+      next. When every ally has fallen (or it is slain / the Marshal dies / dawn breaks) the
+      Executioner **despawns** with a golden puff and a notification.
   - They still target you, your allies and wildlife, keep their distance, poach animals to
     become well-fed veterans, and block shots against bamboo walls. Hunters and zombies are
     **not hostile to each other** — both factions only want the bear's territory.
@@ -342,6 +354,16 @@ Polar clean-shard pass verified: Polar's frost shards are large forward **ConeGe
 projectiles (scaled 1.35) with `coneRadius: 1.85`, segment-swept hit detection and bigger
 trails — test enemies 0.5m and 1.6m off the center line were both hit and frozen, while an
 enemy far outside the cone took no shard damage. No console errors.
+
+Hunter boss pass verified: Night 6's `specialQueue` spawns `marshal` (Hunter Boss bar title
+and name, gold minimap ring); spawning him creates the white-horse / cowboy-hat / minigun
+model plus one `Marshal's Executioner` minion and triggers the 4.2s cutscene, title card
+fade, cinematic camera and `hunterBossEntry()` sound. After the cutscene his stationary
+minigun burst fired 16 straight bullets and drained 85 HP from a stationary 5000-HP bear in
+one pass. The Executioner cast harpoons, hooked and executed all three stationary test allies
+one by one (`downedToday` set for each) and despawned immediately afterward. Killing the
+Marshal showed his Hunter Boss death banner/toast, cleared the boss bar and stats. No console
+errors.
 
 Trapped/Merchant polish verified: the `TRAPPED! Immobilized by a snare` alert is much
 larger (18px body, 28px TRAPPED! heading, 20px countdown, 2px danger border, larger

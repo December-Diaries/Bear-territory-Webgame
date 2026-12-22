@@ -1,4 +1,4 @@
-import { clamp, weighted, shuffle } from './utils.js?v=20261222v';
+import { clamp, weighted, shuffle } from './utils.js?v=20261222w';
 
 export const MAX_DAYS = 10;
 export const TERRITORY_RADIUS = 31.5;
@@ -363,6 +363,20 @@ export const HUNTER_TYPES = {
     attackCooldown: 1.55, range: 8.5, preferredRange: 6.8, radius: 0.54, scale: 1.04,
     knockRes: 0.1, stunRes: 0.05, ranged: true, projectileSpeed: 11.5, projectileColor: 0x9be08a,
     dnaCarrier: true, minDay: 2,
+  },
+  marshal: {
+    name: 'Iron Marshal', model: 'hunter_boss', boss: true,
+    bossName: 'The Iron Marshal', bossTitle: 'Cavalry Commander',
+    hp: 680, speed: 3.35, damage: 6, attackCooldown: 0.11, range: 14, preferredRange: 8.5,
+    radius: 1.25, scale: 1, knockRes: 0.72, stunRes: 0.55,
+    ranged: true, projectileSpeed: 18, projectileColor: 0xffd27a,
+    minigun: true, minionType: 'executioner',
+  },
+  executioner: {
+    name: "Marshal's Executioner", model: 'hunter_executioner',
+    hp: 150, speed: 4.3, damage: 9999, attackCooldown: 0.9, range: 2.35,
+    radius: 0.62, scale: 1.0, knockRes: 0.45, stunRes: 0.25,
+    ranged: false, bossMinion: true,
   },
 };
 

@@ -527,6 +527,33 @@ export class AudioEngine {
     this._noise({ dur: 0.16, gain: 0.045, type: 'highpass', freq: 2200, freqEnd: 1200 });
   }
 
+  hunterBossEntry() {
+    // Galloping hooves, a brassy cavalry fanfare and a minigun spin-up whine.
+    for (let i = 0; i < 5; i++) {
+      this._tone({ freq: 88, freqEnd: 42, type: 'sine', dur: 0.1, gain: 0.11, delay: i * 0.165, attack: 0.008 });
+      this._noise({ dur: 0.055, gain: 0.045, type: 'lowpass', freq: 320, q: 0.7, delay: i * 0.165 });
+    }
+    this._noise({ dur: 0.09, gain: 0.13, type: 'highpass', freq: 2200, freqEnd: 900, delay: 0.06 });
+    [196, 247, 294, 392].forEach((f, i) => {
+      this._tone({ freq: f, type: 'sawtooth', dur: 0.55, gain: 0.06, delay: 0.16 + i * 0.125, attack: 0.04 });
+      this._tone({ freq: f * 1.5, type: 'triangle', dur: 0.5, gain: 0.03, delay: 0.16 + i * 0.125, attack: 0.04 });
+    });
+    this._tone({ freq: 180, freqEnd: 880, type: 'sawtooth', dur: 0.9, gain: 0.055, delay: 0.68, attack: 0.1 });
+    this._tone({ freq: 360, freqEnd: 1760, type: 'triangle', dur: 0.8, gain: 0.032, delay: 0.72, attack: 0.12 });
+    this._noise({ dur: 1.0, gain: 0.05, type: 'bandpass', freq: 1600, freqEnd: 3400, q: 1.2, delay: 0.7, attack: 0.15 });
+  }
+
+  minigunSpin() {
+    this._tone({ freq: 170, freqEnd: 760, type: 'sawtooth', dur: 0.62, gain: 0.05, attack: 0.08 });
+    this._tone({ freq: 340, freqEnd: 1520, type: 'triangle', dur: 0.58, gain: 0.028, attack: 0.1, delay: 0.02 });
+    this._noise({ dur: 0.55, gain: 0.032, type: 'bandpass', freq: 1400, freqEnd: 3000, q: 1.1, attack: 0.1 });
+  }
+
+  minigunShot() {
+    this._noise({ dur: 0.045, gain: 0.055, type: 'bandpass', freq: 1700 + Math.random() * 500, freqEnd: 600, q: 1.1 });
+    this._tone({ freq: 155, freqEnd: 76, type: 'square', dur: 0.05, gain: 0.04 });
+  }
+
   bossThrow() {
     this._tone({ freq: 165, freqEnd: 72, type: 'sawtooth', dur: 0.34, gain: 0.085, attack: 0.02 });
     this._noise({ dur: 0.42, gain: 0.095, type: 'bandpass', freq: 420, freqEnd: 1900, q: 1.0 });

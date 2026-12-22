@@ -2,8 +2,8 @@ import {
   FORMS, FORM_ORDER, DEFAULT_FORMS, MAX_DAYS, ANIMALS, MAX_TRUST,
   ALLY_EVOLVE_TRUST, TERRITORY_RADIUS,
   RARITIES, ALLY_ABILITIES,
-} from './config.js?v=20261222v';
-import { clamp } from './utils.js?v=20261222v';
+} from './config.js?v=20261222w';
+import { clamp } from './utils.js?v=20261222w';
 
 function $(id) {
   return document.getElementById(id);
@@ -120,6 +120,7 @@ export class UI {
       zSurge: $('hud-z-surge'),
       hHarpoon: $('hud-h-harpoon'),
       bossBar: $('boss-bar'),
+      bossKicker: $('boss-kicker'),
       bossName: $('boss-name'),
       bossHpText: $('boss-hp-text'),
       bossHpFill: $('boss-hp-fill'),
@@ -402,6 +403,8 @@ export class UI {
     this.el.bossBar.classList.toggle('hidden', !show);
     if (!show) return;
     const def = boss.def || {};
+    const kicker = boss.faction === 'hunter' ? 'Hunter Boss' : 'Zombie Boss';
+    if (this.el.bossKicker.textContent !== kicker) this.el.bossKicker.textContent = kicker;
     const name = def.bossName || 'Zombie Boss';
     if (this.el.bossName.textContent !== name) this.el.bossName.textContent = name;
     const sub = def.bossTitle || '';
@@ -980,11 +983,12 @@ export class UI {
       const x = px(e.x);
       const y = py(e.z);
       if (e.isBoss) {
-        ctx.fillStyle = '#c9b6ff';
+        const hunterBoss = e.faction === 'hunter';
+        ctx.fillStyle = hunterBoss ? '#ffd27a' : '#c9b6ff';
         ctx.beginPath();
         ctx.arc(x, y, 5.2, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = '#a8ff6b';
+        ctx.strokeStyle = hunterBoss ? '#ff6a4a' : '#a8ff6b';
         ctx.lineWidth = 1.8;
         ctx.beginPath();
         ctx.arc(x, y, 7.4, 0, Math.PI * 2);

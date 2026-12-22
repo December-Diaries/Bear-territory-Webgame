@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import {
   FORMS, DNA_DROP_INFO, HUNTER_FAT_MAX, HUNTER_FAT_SCALE_MULT,
-} from './config.js?v=20261222v';
-import { clamp, lerp, damp, easeInOutQuad } from './utils.js?v=20261222v';
+} from './config.js?v=20261222w';
+import { clamp, lerp, damp, easeInOutQuad } from './utils.js?v=20261222w';
 
 // ---------------------------------------------------------------------------
 // Shared helpers
@@ -1366,6 +1366,361 @@ export function createHumanoidZombieBoss() {
 }
 
 // ===========================================================================
+// HUNTER BOSS — The Iron Marshal: white horse, cowboy hat and minigun
+// ===========================================================================
+
+export function createHunterBossModel() {
+  const group = new THREE.Group();
+  group.name = 'iron-marshal';
+
+  const whiteMat = stdMat(0xf1efe7, { roughness: 0.85 });
+  const whiteShade = stdMat(0xd7d3c7, { roughness: 0.9 });
+  const maneMat = stdMat(0xc9c4b6, { roughness: 0.95 });
+  const hoofMat = stdMat(0x26231f, { roughness: 0.8 });
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x18130f });
+  const leatherMat = stdMat(0x5b3a20, { roughness: 0.8 });
+  const blanketMat = stdMat(0x7c2f24, { roughness: 0.9 });
+  const coatMat = stdMat(0x3e3026, { roughness: 0.9 });
+  const vestMat = stdMat(0x7a5738, { roughness: 0.85 });
+  const pantsMat = stdMat(0x2b2f38, { roughness: 0.85 });
+  const bootMat = stdMat(0x1a1714, { roughness: 0.8 });
+  const skinMat = stdMat(0xc89670, { roughness: 0.85 });
+  const hairMat = stdMat(0x3a2a1d, { roughness: 0.9 });
+  const hatMat = stdMat(0x4a3221, { roughness: 0.85 });
+  const hatBandMat = stdMat(0x1c1510, { roughness: 0.7 });
+  const goldMat = stdMat(0xe3b45a, { roughness: 0.4, metalness: 0.5 });
+  const steelMat = stdMat(0x8c949c, { roughness: 0.32, metalness: 0.65 });
+  const gunMat = stdMat(0x30363d, { roughness: 0.36, metalness: 0.7 });
+  const gunDark = stdMat(0x1b1f24, { roughness: 0.5, metalness: 0.5 });
+  const scarfMat = stdMat(0xa63a2c, { roughness: 0.85 });
+
+  // ---------------- white horse ----------------
+  const horse = new THREE.Group();
+  horse.name = 'white-horse';
+  group.add(horse);
+
+  const barrel = new THREE.Mesh(new THREE.CapsuleGeometry(0.56, 1.28, 4, 8), whiteMat);
+  barrel.rotation.x = Math.PI / 2;
+  barrel.position.set(0, 1.72, 0);
+  barrel.scale.set(1.04, 1, 0.92);
+  horse.add(barrel);
+
+  const chestMass = new THREE.Mesh(UNIT_SPHERE_HI, whiteMat);
+  chestMass.scale.set(0.58, 0.64, 0.52);
+  chestMass.position.set(0, 1.72, 0.62);
+  horse.add(chestMass);
+
+  const rumpMass = new THREE.Mesh(UNIT_SPHERE_HI, whiteMat);
+  rumpMass.scale.set(0.56, 0.62, 0.52);
+  rumpMass.position.set(0, 1.76, -0.72);
+  horse.add(rumpMass);
+
+  const neck = new THREE.Group();
+  neck.position.set(0, 2.02, 0.64);
+  neck.rotation.x = 0.55;
+  horse.add(neck);
+  const neckMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 1.16, 8), whiteMat);
+  neckMesh.position.y = 0.55;
+  neck.add(neckMesh);
+  for (let i = 0; i < 7; i++) {
+    const tuft = new THREE.Mesh(UNIT_SPHERE, maneMat);
+    tuft.scale.set(0.15, 0.14, 0.23);
+    tuft.position.set(0, 0.12 + i * 0.15, -0.3 - i * 0.02);
+    neck.add(tuft);
+  }
+
+  const head = new THREE.Group();
+  head.position.set(0, 3.14, 1.38);
+  head.rotation.x = 0.42;
+  head.scale.setScalar(1.1);
+  horse.add(head);
+  const skull = new THREE.Mesh(UNIT_SPHERE_HI, whiteMat);
+  skull.scale.set(0.33, 0.3, 0.42);
+  skull.position.set(0, 0.02, 0);
+  head.add(skull);
+  const snoutMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.45, 4, 8), whiteMat);
+  snoutMesh.rotation.x = Math.PI / 2;
+  snoutMesh.position.set(0, -0.1, 0.5);
+  snoutMesh.scale.set(1, 1, 0.88);
+  head.add(snoutMesh);
+  const nose = new THREE.Mesh(UNIT_SPHERE, hoofMat);
+  nose.scale.set(0.21, 0.19, 0.16);
+  nose.position.set(0, -0.06, 0.9);
+  head.add(nose);
+  for (const s of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.28, 5), whiteMat);
+    ear.position.set(s * 0.18, 0.34, -0.08);
+    ear.rotation.z = -s * 0.18;
+    head.add(ear);
+    const eye = new THREE.Mesh(UNIT_SPHERE, eyeMat);
+    eye.scale.set(0.05, 0.055, 0.045);
+    eye.position.set(s * 0.27, 0.1, 0.22);
+    head.add(eye);
+    const forelock = new THREE.Mesh(UNIT_SPHERE, maneMat);
+    forelock.scale.set(0.14, 0.11, 0.18);
+    forelock.position.set(s * 0.08, 0.26, 0.16);
+    head.add(forelock);
+    const cheek = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.025, 5, 10), leatherMat);
+    cheek.rotation.y = Math.PI / 2;
+    cheek.position.set(s * 0.28, 0.02, 0.25);
+    head.add(cheek);
+  }
+
+  const tail = new THREE.Group();
+  tail.position.set(0, 1.95, -1.15);
+  horse.add(tail);
+  for (let i = 0; i < 4; i++) {
+    const tuft = new THREE.Mesh(UNIT_SPHERE, maneMat);
+    tuft.scale.set(0.16 - i * 0.018, 0.26, 0.16 - i * 0.015);
+    tuft.position.set(0, -0.15 - i * 0.26, -0.28 - i * 0.12);
+    tuft.rotation.x = -0.4 - i * 0.1;
+    tail.add(tuft);
+  }
+
+  const legs = [];
+  const legDefs = [
+    [-0.36, 0.64, true], [0.36, 0.64, true],
+    [-0.38, -0.7, false], [0.38, -0.7, false],
+  ];
+  for (const [x, z, front] of legDefs) {
+    const leg = new THREE.Group();
+    leg.position.set(x, 1.5, z);
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.11, 0.8, 7), whiteMat);
+    upper.position.y = -0.4;
+    leg.add(upper);
+    const knee = new THREE.Mesh(UNIT_SPHERE, whiteShade);
+    knee.scale.set(0.14, 0.15, 0.15);
+    knee.position.y = -0.8;
+    leg.add(knee);
+    const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.075, 0.58, 6), whiteShade);
+    lower.position.y = -1.07;
+    leg.add(lower);
+    const feather = new THREE.Mesh(UNIT_SPHERE, maneMat);
+    feather.scale.set(0.15, 0.16, 0.17);
+    feather.position.set(0, -0.98, -0.02);
+    leg.add(feather);
+    const hoof = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.13, 0.15, 7), hoofMat);
+    hoof.position.y = -1.42;
+    leg.add(hoof);
+    horse.add(leg);
+    legs.push({ group: leg, front });
+  }
+
+  // saddle, blanket and stirrups
+  const blanket = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.08, 1.08), blanketMat);
+  blanket.position.set(0, 2.2, -0.08);
+  horse.add(blanket);
+  const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.16, 0.7), leatherMat);
+  saddle.position.set(0, 2.3, -0.1);
+  horse.add(saddle);
+  const saddleBack = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.12, 8), leatherMat);
+  saddleBack.rotation.x = Math.PI / 2;
+  saddleBack.position.set(0, 2.38, -0.45);
+  horse.add(saddleBack);
+
+  // ---------------- rider ----------------
+  const rider = new THREE.Group();
+  rider.name = 'marshal-rider';
+  group.add(rider);
+  const hips = new THREE.Mesh(UNIT_SPHERE, pantsMat);
+  hips.scale.set(0.42, 0.3, 0.38);
+  hips.position.set(0, 2.45, -0.12);
+  rider.add(hips);
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.29, 0.38, 4, 8), coatMat);
+  torso.position.set(0, 2.78, -0.12);
+  torso.scale.set(1.06, 1, 0.86);
+  rider.add(torso);
+  const vest = new THREE.Mesh(UNIT_SPHERE, vestMat);
+  vest.scale.set(0.25, 0.32, 0.16);
+  vest.position.set(0, 2.78, 0.1);
+  rider.add(vest);
+  const star = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.02, 5), goldMat);
+  star.rotation.x = Math.PI / 2;
+  star.position.set(-0.12, 2.88, 0.23);
+  rider.add(star);
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.08, 8), leatherMat);
+  belt.position.set(0, 2.5, -0.1);
+  rider.add(belt);
+  for (const s of [-1, 1]) {
+    const tailCoat = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.75, 5), coatMat);
+    tailCoat.position.set(s * 0.3, 2.15, -0.36);
+    tailCoat.rotation.x = 0.25;
+    tailCoat.rotation.z = -s * 0.15;
+    tailCoat.scale.z = 0.55;
+    rider.add(tailCoat);
+  }
+  const bandana = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.06, 5, 12), scarfMat);
+  bandana.rotation.x = Math.PI / 2;
+  bandana.position.set(0, 3.07, -0.02);
+  rider.add(bandana);
+
+  const headRider = new THREE.Group();
+  headRider.position.set(0, 3.3, -0.04);
+  rider.add(headRider);
+  const skullR = new THREE.Mesh(UNIT_SPHERE_HI, skinMat);
+  skullR.scale.set(0.245, 0.27, 0.24);
+  headRider.add(skullR);
+  const jaw = new THREE.Mesh(UNIT_SPHERE, hairMat);
+  jaw.scale.set(0.2, 0.16, 0.18);
+  jaw.position.set(0, -0.2, 0.05);
+  headRider.add(jaw);
+  const stache = new THREE.Mesh(UNIT_SPHERE, hairMat);
+  stache.scale.set(0.14, 0.045, 0.07);
+  stache.position.set(0, -0.09, 0.23);
+  headRider.add(stache);
+  for (const s of [-1, 1]) {
+    const eyeR = new THREE.Mesh(UNIT_SPHERE, eyeMat);
+    eyeR.scale.setScalar(0.032);
+    eyeR.position.set(s * 0.09, 0.03, 0.2);
+    headRider.add(eyeR);
+    const browR = new THREE.Mesh(UNIT_SPHERE, hairMat);
+    browR.scale.set(0.085, 0.025, 0.05);
+    browR.position.set(s * 0.09, 0.09, 0.2);
+    browR.rotation.z = -s * 0.25;
+    headRider.add(browR);
+  }
+  // cowboy hat: wide brim, curled sides, crown and gold badge
+  const hatGroup = new THREE.Group();
+  hatGroup.position.set(0, 0.24, -0.02);
+  hatGroup.rotation.x = -0.08;
+  headRider.add(hatGroup);
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.58, 0.055, 12), hatMat);
+  brim.scale.z = 1.15;
+  hatGroup.add(brim);
+  for (const s of [-1, 1]) {
+    const side = new THREE.Mesh(UNIT_SPHERE, hatMat);
+    side.scale.set(0.2, 0.035, 0.31);
+    side.position.set(s * 0.44, 0.075, 0);
+    side.rotation.z = s * 0.32;
+    hatGroup.add(side);
+  }
+  const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 0.28, 9), hatMat);
+  crown.position.y = 0.17;
+  hatGroup.add(crown);
+  const crownTop = new THREE.Mesh(UNIT_SPHERE, hatMat);
+  crownTop.scale.set(0.25, 0.08, 0.25);
+  crownTop.position.y = 0.31;
+  hatGroup.add(crownTop);
+  const hatBand = new THREE.Mesh(new THREE.CylinderGeometry(0.292, 0.3, 0.055, 10), hatBandMat);
+  hatBand.position.y = 0.08;
+  hatGroup.add(hatBand);
+  const hatBadge = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.025, 6), goldMat);
+  hatBadge.rotation.x = Math.PI / 2;
+  hatBadge.position.set(0, 0.1, 0.3);
+  hatGroup.add(hatBadge);
+
+  // arms holding the minigun grips
+  for (const s of [-1, 1]) {
+    const shoulder = new THREE.Mesh(UNIT_SPHERE, coatMat);
+    shoulder.scale.set(0.18, 0.18, 0.18);
+    shoulder.position.set(s * 0.4, 2.96, -0.06);
+    rider.add(shoulder);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.085, 0.62, 6), coatMat);
+    arm.position.set(s * 0.42, 2.76, 0.2);
+    arm.rotation.x = -0.9;
+    arm.rotation.z = -s * 0.1;
+    rider.add(arm);
+    const hand = new THREE.Mesh(UNIT_SPHERE, skinMat);
+    hand.scale.set(0.09, 0.09, 0.09);
+    hand.position.set(s * 0.36, 2.61, 0.52);
+    rider.add(hand);
+  }
+  // legs astride the horse
+  for (const s of [-1, 1]) {
+    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.62, 6), pantsMat);
+    thigh.position.set(s * 0.55, 2.18, -0.08);
+    thigh.rotation.z = s * 0.22;
+    rider.add(thigh);
+    const boot = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.5, 6), bootMat);
+    boot.position.set(s * 0.64, 1.66, 0.02);
+    boot.rotation.z = s * 0.08;
+    rider.add(boot);
+    const stirrup = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.03, 5, 10), leatherMat);
+    stirrup.position.set(s * 0.68, 1.42, 0.06);
+    rider.add(stirrup);
+  }
+
+  // ---------------- minigun ----------------
+  const gun = new THREE.Group();
+  gun.position.set(0.14, 2.74, 0.46);
+  group.add(gun);
+  const gunBody = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.32, 0.56), gunMat);
+  gunBody.position.set(0, 0, -0.04);
+  gun.add(gunBody);
+  const gunTop = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.1, 0.44), gunDark);
+  gunTop.position.set(0, 0.2, 0);
+  gun.add(gunTop);
+  const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.3, 10), gunDark);
+  drum.rotation.z = Math.PI / 2;
+  drum.position.set(-0.42, -0.03, -0.08);
+  gun.add(drum);
+  const drumBand = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.09, 10), goldMat);
+  drumBand.rotation.z = Math.PI / 2;
+  drumBand.position.set(-0.42, -0.03, -0.08);
+  gun.add(drumBand);
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.36, 6), gunDark);
+  grip.position.set(0, -0.2, -0.2);
+  grip.rotation.x = 0.4;
+  gun.add(grip);
+  const barrels = new THREE.Group();
+  barrels.position.set(0, 0, 0.25);
+  gun.add(barrels);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.5, 6), i % 2 ? steelMat : gunMat);
+    b.rotation.x = Math.PI / 2;
+    b.position.set(Math.cos(a) * 0.145, Math.sin(a) * 0.145, 0.72);
+    barrels.add(b);
+  }
+  for (const z of [0.25, 1.38, 1.48]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.035, 5, 12), z > 1 ? steelMat : gunDark);
+    ring.position.z = z;
+    barrels.add(ring);
+  }
+  const glowMat = new THREE.MeshBasicMaterial({ color: 0xffb45a, toneMapped: false, transparent: true, opacity: 0.65 });
+  const muzzleGlow = new THREE.Mesh(UNIT_SPHERE, glowMat);
+  muzzleGlow.scale.set(0.12, 0.12, 0.08);
+  muzzleGlow.position.set(0, 0, 1.5);
+  barrels.add(muzzleGlow);
+
+  const muzzle = new THREE.Object3D();
+  muzzle.position.set(0, 0, 1.56);
+  barrels.add(muzzle);
+
+  addShadow(group);
+
+  let phase = Math.random() * Math.PI * 2;
+  return {
+    group,
+    muzzle,
+    height: 4.05,
+    update(dt, time, anim = {}) {
+      const { moving = false, spin = 0, recoil = 0, rearing = 0, drowsy = false } = anim;
+      if (moving) phase += dt * 8.4 * (drowsy ? 0.6 : 1);
+      for (let i = 0; i < legs.length; i++) {
+        const leg = legs[i];
+        const swing = moving ? Math.sin(phase + (leg.front ? 0 : Math.PI) + (i % 2 ? Math.PI : 0)) * 0.5 : 0;
+        const rearLift = rearing > 0 && leg.front ? -rearing * 0.95 + Math.sin(time * 17 + i) * 0.12 * rearing : 0;
+        leg.group.rotation.x = damp(leg.group.rotation.x, swing + rearLift, 14, dt);
+      }
+      const bob = moving ? Math.abs(Math.sin(phase * 2)) * 0.07 : Math.sin(time * 1.7) * 0.018;
+      group.position.y = bob + rearing * 0.1;
+      group.rotation.z = moving ? Math.sin(phase) * 0.018 : 0;
+      head.rotation.x = 0.42 - rearing * 0.35 + Math.sin(time * 1.4) * 0.035;
+      head.rotation.y = Math.sin(time * 0.8) * 0.06 * (1 - spin);
+      neck.rotation.x = 0.55 - rearing * 0.18;
+      tail.rotation.x = Math.sin(time * 2.4) * 0.12 + (moving ? Math.sin(phase) * 0.14 : 0);
+      tail.rotation.z = Math.sin(time * 1.8 + 0.4) * 0.1;
+      barrels.rotation.z -= dt * (spin > 0.02 ? (4 + spin * 32) : 0);
+      gun.rotation.x = damp(gun.rotation.x, -recoil * 0.035, 16, dt);
+      gun.position.z = 0.46 - recoil * 0.04;
+      muzzleGlow.material.opacity = 0.18 + spin * 0.55 + Math.sin(time * 24) * 0.12 * spin;
+      muzzleGlow.scale.setScalar(0.08 + spin * 0.1 + recoil * 0.05);
+    },
+  };
+}
+
+// ===========================================================================
 // HUMAN HUNTERS — scouts, trappers, wardens and DNA-carrying poachers
 // ===========================================================================
 
@@ -1385,6 +1740,10 @@ const HUNTER_PALETTES = {
   poacher: {
     skin: 0xc79b7a, dark: 0x9b7458, coat: 0xb7b39f, coatTrim: 0x8d8874, pants: 0x3d3a32,
     boots: 0x24211b, hat: 0x5d5644, accent: 0x8fe08a, scale: 1.04, bulk: 1.0, weapon: 'rifle',
+  },
+  executioner: {
+    skin: 0xb58a6a, dark: 0x8a6550, coat: 0x2c3038, coatTrim: 0x1e2228, pants: 0x1d2026,
+    boots: 0x121418, hat: 0x181b20, accent: 0xd05a4a, metal: 0x8c949e, scale: 1.12, bulk: 1.12, weapon: 'harpoon',
   },
 };
 

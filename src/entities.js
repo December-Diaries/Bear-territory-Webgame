@@ -7,15 +7,15 @@ import {
   HARPOON_CARRIER_CHANCE, NIGHT_DURATION, MAX_FACTION_ROSTER,
   HUNTER_FAT_MAX, HUNTER_FAT_HP_MULT, HUNTER_FAT_DMG_MULT, HUNTER_FAT_SPEED_MULT,
   zombieTypePool, hunterTypePool, DNA_DROP_INFO,
-} from './config.js?v=20261222v';
+} from './config.js?v=20261222w';
 import {
   createHumanoidZombie, createHumanoidZombieBoss, createHumanoidHunter,
-  createQuadruped, createBird, createBambooStalk, createDnaPickupModel,
+  createHunterBossModel, createQuadruped, createBird, createBambooStalk, createDnaPickupModel,
   makeBar, makeLabel, disposeObject,
-} from './models.js?v=20261222v';
+} from './models.js?v=20261222w';
 import {
   TAU, clamp, lerp, damp, dampAngle, dist2D, rand, easeOutCubic, weighted, choice,
-} from './utils.js?v=20261222v';
+} from './utils.js?v=20261222w';
 
 const ICE_GEO = new THREE.IcosahedronGeometry(1, 0);
 ICE_GEO.userData.shared = true;
@@ -81,6 +81,13 @@ export class Enemy {
     this.alive = true;
     this.targetable = true;
     this.removed = false;
+    this.isMinion = !!def.bossMinion;
+    this.bossOwner = null;
+    this.minionTarget = null;
+    this.minionCast = null;
+    this.minionHooked = null;
+    this.minionState = 'seek';
+    this.minionHadTarget = false;
 
     this.xp = clamp(roster?.xp ?? 0, 0, MAX_XP);
     this.harpoon = !!(roster?.harpoon ?? harpoon);
@@ -123,7 +130,7 @@ export class Enemy {
     this.strafeTimer = rand(1.4, 3.2);
 
     if (this.isBoss) {
-      this.model = createHumanoidZombieBoss();
+      this.model = this.isHunter ? createHunterBossModel() : createHumanoidZombieBoss();
     } else if (this.isHunter) {
       this.model = createHumanoidHunter(resolvedType, { dna: this.dna, fat: this.fat });
     } else if (def.model === 'humanoid') {
@@ -135,7 +142,8 @@ export class Enemy {
         this.model.group.scale.setScalar(this.model.group.scale.x * def.scale);
       }
     }
-    this.height = this.model.height * (def.model === 'humanoid' || def.model === 'boss' ? 1 : (def.scale || 1));
+    const modelOwnScale = def.model === 'humanoid' || def.model === 'boss' || def.model === 'hunter_boss';
+    this.height = this.model.height * (modelOwnScale ? 1 : (def.scale || 1));
 
     this.group = new THREE.Group();
     this.group.add(this.model.group);
@@ -155,7 +163,7 @@ export class Enemy {
     game.scene.add(this.bar.group);
 
     this.label = null;
-    const notable = this.isBoss
+    const notable = this.isBoss || this.isMinion
       || (this.isConverted && this.type !== 'z_rabbit')
       || this.xp > 0 || this.harpoon || this.dna || this.fat > 0;
     if (notable) {
@@ -169,8 +177,8 @@ export class Enemy {
         if (this.dna && DNA_DROP_INFO[this.dna]) text += ` · ${DNA_DROP_INFO[this.dna].name.toUpperCase()}`;
       }
       this.label = makeLabel(text, {
-        color: this.isBoss ? '#d4ff9e' : this.isHunter ? '#ffe0a8' : '#ffb09a',
-        bg: this.isBoss ? 'rgba(8,18,10,0.84)' : this.isHunter ? 'rgba(18,13,7,0.8)' : 'rgba(24,8,10,0.78)',
+        color: this.isBoss ? (this.isHunter ? '#ffd9a0' : '#d4ff9e') : this.isHunter ? '#ffe0a8' : '#ffb09a',
+        bg: this.isBoss ? (this.isHunter ? 'rgba(24,15,6,0.88)' : 'rgba(8,18,10,0.84)') : this.isHunter ? 'rgba(18,13,7,0.8)' : 'rgba(24,8,10,0.78)',
         fontSize: 34,
         height: this.isBoss ? 0.36 : 0.28,
       });
@@ -196,6 +204,10 @@ export class Enemy {
 
     this.harpoonCooldown = this.harpoon ? rand(3.5, 8.5) : 0;
     this.harpoonCast = null;
+    this.minigun = def.minigun ? {
+      state: 'idle', timer: 0, spin: 0, shotsLeft: 0, shotTimer: 0,
+      strafeDir: Math.random() < 0.5 ? 1 : -1, strafeTimer: rand(1.5, 3.2), recoil: 0,
+    } : null;
 
     this.retreating = false;
     this.retreatDone = false;
@@ -695,6 +707,16 @@ export class Enemy {
     let moving = false;
     const canAct = !frozen && this.stunTimer <= 0;
 
+    // Hunter boss (The Iron Marshal) and his executioner minion run custom AI.
+    if (this.isMinion) {
+      this._updateMinion(dt, time, camera, { frozen, drowsy, canAct });
+      return;
+    }
+    if (this.isBoss && this.isHunter) {
+      this._updateMarshalAI(dt, time, camera, { frozen, drowsy, canAct });
+      return;
+    }
+
     // telegraphed hunter aim wind-up
     if (this.aimCast && !canAct) this._cancelAim();
     if (this.aimCast) {
@@ -966,6 +988,294 @@ export class Enemy {
       { count: 6, color, color2: 0xffffff, speed: 2.6, life: 0.24, size: 0.2, gravity: 0, up: 0.15, radius: 0.05 },
     );
     g.fx.flashLight({ x: muzzle.x, z: muzzle.z }, color, 2.5, 0.12);
+  }
+
+  // ----------------------------------------------------------------------
+  // Hunter boss: The Iron Marshal (mounted minigun barrage)
+  // ----------------------------------------------------------------------
+
+  _fireMinigunShot(g, target) {
+    const muzzle = this._getMuzzleOrigin();
+    const color = this.def.projectileColor || 0xffd27a;
+    g.projectiles.push(new Projectile(g, {
+      owner: this,
+      x: muzzle.x,
+      y: muzzle.y,
+      z: muzzle.z,
+      target,
+      speed: this.def.projectileSpeed || 18,
+      damage: this.damage,
+      color,
+      radius: 0.22,
+      scale: 1.25,
+    }));
+    g.audio.minigunShot();
+    g.fx.burst(
+      { x: muzzle.x, y: muzzle.y, z: muzzle.z },
+      { count: 3, color, color2: 0xfff6d8, speed: 4.5, life: 0.16, size: 0.22, gravity: 0, up: 0.12, radius: 0.08 },
+    );
+    const tp = target.group.position;
+    const dx = tp.x - muzzle.x;
+    const dz = tp.z - muzzle.z;
+    const dl = Math.hypot(dx, dz) || 1;
+    g.fx.beam(
+      { x: muzzle.x, z: muzzle.z },
+      { x: muzzle.x + (dx / dl) * 7, z: muzzle.z + (dz / dl) * 7 },
+      { color, duration: 0.07, radius: 0.018, opacity: 0.85 },
+    );
+  }
+
+  _updateMarshalAI(dt, time, camera, { frozen, drowsy, canAct }) {
+    const g = this.game;
+    const p = this.group.position;
+    const m = this.minigun || (this.minigun = {
+      state: 'idle', timer: 0, spin: 0, shotsLeft: 0, shotTimer: 0,
+      strafeDir: 1, strafeTimer: 2, recoil: 0,
+    });
+    this.retargetTimer -= dt;
+    if (!this.target || !this.target.alive || this.retargetTimer <= 0
+      || (g.player && g.player.alive && this.target !== g.player)) {
+      this.target = g.player && g.player.alive ? g.player : this._pickTarget();
+      this.retargetTimer = rand(0.4, 0.7);
+    }
+    const target = this.target;
+    const tp = target && target.group ? target.group.position : null;
+    let moving = false;
+    let yawTarget = this.yaw;
+    const dx = tp ? tp.x - p.x : Math.sin(this.yaw);
+    const dz = tp ? tp.z - p.z : Math.cos(this.yaw);
+    const dist = Math.max(0.001, Math.hypot(dx, dz));
+    const toYaw = Math.atan2(dx, dz);
+    if (m.recoil > 0) m.recoil = Math.max(0, m.recoil - dt * 6.5);
+
+    if (canAct && target && target.alive) {
+      if (m.state === 'idle') {
+        m.spin = Math.max(0, m.spin - dt * 2.8);
+        if (this.attackTimer <= 0 && dist <= this.range) {
+          m.state = 'spinup';
+          m.timer = 0.68;
+          m.spin = Math.max(m.spin, 0.12);
+          g.audio.minigunSpin();
+          g.fx.ring({ x: tp.x, z: tp.z }, { color: 0xff6a4a, from: 1.0, to: 0.35, duration: 0.68, opacity: 0.82 });
+          g.fx.beam({ x: p.x, z: p.z }, { x: tp.x, z: tp.z }, { color: 0xffb45a, duration: 0.68, radius: 0.025, opacity: 0.5 });
+        } else {
+          const preferred = this.preferredRange || 8.5;
+          let mx = 0;
+          let mz = 0;
+          if (dist > this.range * 0.9) {
+            mx = dx / dist;
+            mz = dz / dist;
+          } else if (dist < preferred * 0.55) {
+            mx = -dx / dist;
+            mz = -dz / dist;
+          } else {
+            m.strafeTimer -= dt;
+            if (m.strafeTimer <= 0) {
+              m.strafeTimer = rand(2.2, 4.0);
+              m.strafeDir *= -1;
+            }
+            mx = (-dz / dist) * m.strafeDir * 0.68;
+            mz = (dx / dist) * m.strafeDir * 0.68;
+          }
+          const sp = this.speed * (drowsy ? 0.6 : 1);
+          p.x += mx * sp * dt;
+          p.z += mz * sp * dt;
+          if (mx !== 0 || mz !== 0) moving = true;
+        }
+        yawTarget = toYaw;
+      } else if (m.state === 'spinup') {
+        m.timer -= dt * (drowsy ? 0.65 : 1);
+        m.spin = Math.min(1, m.spin + dt * 3.0);
+        yawTarget = toYaw;
+        if (m.timer <= 0) {
+          m.state = 'firing';
+          m.shotsLeft = 16;
+          m.shotTimer = 0;
+          m.spin = 1;
+        }
+      } else if (m.state === 'firing') {
+        m.spin = 1;
+        yawTarget = toYaw;
+        m.shotTimer -= dt * (drowsy ? 0.55 : 1);
+        if (m.shotTimer <= 0) {
+          m.shotTimer = 0.075;
+          this._fireMinigunShot(g, target);
+          m.recoil = 1;
+          m.shotsLeft -= 1;
+          if (m.shotsLeft <= 0) {
+            m.state = 'idle';
+            m.spin = 0.3;
+            this.attackTimer = rand(2.7, 3.7);
+          }
+        }
+      }
+      const rr = Math.hypot(p.x, p.z);
+      const lim = TERRITORY_RADIUS - 1.3;
+      if (rr > lim) {
+        p.x *= lim / rr;
+        p.z *= lim / rr;
+      }
+      this.yaw = dampAngle(this.yaw, yawTarget, m.state === 'firing' ? 10 : 6, dt);
+    } else {
+      m.spin = Math.max(0, m.spin - dt * 1.2);
+    }
+
+    this.group.rotation.y = this.yaw;
+    const aim = m.state === 'spinup' || m.state === 'firing';
+    if (!frozen) {
+      this.model.update(dt, time, {
+        moving,
+        spin: m.spin,
+        recoil: m.recoil,
+        aiming: aim,
+        drowsy,
+        attackP: m.state === 'firing' ? 0.45 : -1,
+      });
+    }
+    this._updateBillboards(camera, frozen, drowsy);
+  }
+
+  // ----------------------------------------------------------------------
+  // Boss minion: hunts allies one by one with harpoon + lethal melee
+  // ----------------------------------------------------------------------
+
+  _updateMinion(dt, time, camera, { frozen, drowsy, canAct }) {
+    const g = this.game;
+    const p = this.group.position;
+    const living = g.allies.filter((a) => a.alive);
+    if (living.length === 0) {
+      g.despawnMinion(this, { silent: !this.minionHadTarget });
+      return;
+    }
+    this.retargetTimer -= dt;
+    if (!this.minionTarget || !this.minionTarget.alive || this.retargetTimer <= 0) {
+      this.retargetTimer = rand(0.35, 0.6);
+      if (!this.minionTarget || !this.minionTarget.alive) {
+        let best = null;
+        let bestD = Infinity;
+        for (const a of living) {
+          const d = dist2D(p.x, p.z, a.x, a.z);
+          if (d < bestD) { bestD = d; best = a; }
+        }
+        this.minionTarget = best;
+        this.minionCast = null;
+        this.minionHooked = null;
+        this.minionState = 'seek';
+        if (best) {
+          this.minionHadTarget = true;
+          this.attackTimer = Math.max(this.attackTimer, 0.45);
+        }
+      }
+    }
+    const target = this.minionTarget;
+    if (!target || !target.alive) {
+      if (!frozen) this.model.update(dt, time, { moving: false, drowsy });
+      this._updateBillboards(camera, frozen, drowsy);
+      return;
+    }
+    const tp = target.group.position;
+    const dx = tp.x - p.x;
+    const dz = tp.z - p.z;
+    const dist = Math.hypot(dx, dz) || 0.001;
+    const toYaw = Math.atan2(dx, dz);
+    let moving = false;
+
+    if (this.minionCast) {
+      if (canAct) {
+        const c = this.minionCast;
+        if (!c.target || !c.target.alive) {
+          this.minionCast = null;
+        } else {
+          c.t += dt;
+          this.yaw = dampAngle(this.yaw, toYaw, 12, dt);
+          c.fxTimer -= dt;
+          if (c.fxTimer <= 0) {
+            c.fxTimer = 0.12;
+            g.fx.beam({ x: p.x, z: p.z }, { x: tp.x, z: tp.z }, { color: 0xffb45a, duration: 0.12, radius: 0.025, opacity: 0.65 });
+          }
+          if (c.t >= c.dur) {
+            this.minionCast = null;
+            if (target.alive) {
+              target.applyHarpoonPull(this, 0.42);
+              this.minionHooked = target;
+              this.minionState = 'chase';
+              this.attackTimer = Math.max(this.attackTimer, 0.5);
+              g.fx.beam({ x: p.x, z: p.z }, { x: tp.x, z: tp.z }, { color: 0xffc56a, duration: 0.35, radius: 0.065, opacity: 0.95 });
+              g.fx.ring({ x: tp.x, z: tp.z }, { color: 0xffcf7a, from: 0.4, to: 1.7, duration: 0.45, opacity: 0.85 });
+              g.fx.burst({ x: tp.x, y: 1.2, z: tp.z }, { count: 10, color: 0xffc56a, color2: 0xffffff, speed: 3.0, life: 0.5, size: 0.24, gravity: -1, up: 0.7, radius: 0.35 });
+              g.audio.harpoon();
+              if (g.time - (g._minionToastAt || -99) > 2.5) {
+                g._minionToastAt = g.time;
+                g.ui.toast(`The Executioner harpoons ${target.name} — reeling them in!`, 'danger', 2.4);
+              }
+            }
+          }
+        }
+      }
+    } else if (this.minionHooked === target && target.alive) {
+      const strikeRange = this.range + (target.radius || 0.5);
+      if (dist > strikeRange) {
+        if (canAct) {
+          const sp = this.speed * (drowsy ? 0.6 : 1);
+          p.x += (dx / dist) * sp * dt;
+          p.z += (dz / dist) * sp * dt;
+          moving = true;
+          this.yaw = dampAngle(this.yaw, toYaw, 12, dt);
+        }
+      } else if (canAct && this.attackTimer <= 0) {
+        this.attackTimer = this.attackCooldown;
+        this.attackAnimDur = 0.4;
+        this.attackAnim = 0.4;
+        this.yaw = toYaw;
+        g.fx.slash({ x: p.x, z: p.z }, this.yaw, { color: 0xffb45a, range: 3.2, arc: 1.65, duration: 0.3 });
+        g.fx.ring({ x: tp.x, z: tp.z }, { color: 0xff6a4a, from: 0.5, to: 3.2, duration: 0.45, opacity: 0.9 });
+        g.fx.burst({ x: tp.x, y: 1.2, z: tp.z }, { count: 26, color: 0xffc56a, color2: 0xff5a45, speed: 5.2, life: 0.75, size: 0.32, gravity: -2.2, up: 1.3, radius: 0.55 });
+        g.fx.shake(0.36);
+        g.fx.damageText({ x: tp.x, y: 2.1, z: tp.z }, 'EXECUTED!', 'crit trap', true);
+        g.audio.hit();
+        target.takeDamage(this.damage, this);
+        g.ui.toast(`${target.name} was executed by the Marshal's Executioner!`, 'danger', 2.8);
+        this.minionHooked = null;
+        this.minionTarget = null;
+        this.minionState = 'seek';
+        this.attackTimer = Math.max(this.attackTimer, 0.5);
+      } else if (!canAct) {
+        this.yaw = dampAngle(this.yaw, toYaw, 8, dt);
+      }
+    } else {
+      if (canAct) {
+        if (dist > 15 && this.minionState !== 'harpoon') {
+          const sp = this.speed * (drowsy ? 0.6 : 1);
+          p.x += (dx / dist) * sp * dt;
+          p.z += (dz / dist) * sp * dt;
+          moving = true;
+          this.yaw = dampAngle(this.yaw, toYaw, 10, dt);
+        } else if (this.attackTimer <= 0) {
+          this.minionState = 'harpoon';
+          this.minionCast = { t: 0, dur: 0.55, target, fxTimer: 0 };
+          this.attackTimer = 0.95;
+          this.attackAnimDur = 0.45;
+          this.attackAnim = 0.45;
+          this.yaw = toYaw;
+          g.fx.beam({ x: p.x, z: p.z }, { x: tp.x, z: tp.z }, { color: 0xffb45a, duration: 0.55, radius: 0.03, opacity: 0.72 });
+          g.fx.ring({ x: tp.x, z: tp.z }, { color: 0xff6a4a, from: 0.95, to: 0.32, duration: 0.55, opacity: 0.8 });
+          g.audio.hunterAim();
+        } else {
+          this.yaw = dampAngle(this.yaw, toYaw, 10, dt);
+        }
+      }
+    }
+
+    const rr = Math.hypot(p.x, p.z);
+    const lim = TERRITORY_RADIUS - 0.9;
+    if (rr > lim) {
+      p.x *= lim / rr;
+      p.z *= lim / rr;
+    }
+    this.group.rotation.y = this.yaw;
+    const attackP = this.attackAnim > 0 ? 1 - this.attackAnim / this.attackAnimDur : -1;
+    if (!frozen) this.model.update(dt, time, { moving, attackP, drowsy });
+    this._updateBillboards(camera, frozen, drowsy);
   }
 
   dispose() {
@@ -2236,18 +2546,33 @@ export class NightDirector {
 
   _prepareBosses() {
     const g = this.game;
-    if (this.day < 4) return;
-    const bossReturns = this.returningQueue.some((e) => e.type === 'harebinder')
-      || g.factions.zombie.roster.some((e) => e.type === 'harebinder');
-    // A fresh Harebinder stalks the territory on Night 4 and again on Night 8
-    // if the first one was slain. A surviving boss simply returns as a veteran.
-    if ((this.day === 4 || this.day === 8) && !bossReturns) {
-      this.specialQueue.push({
-        faction: 'zombie',
-        type: 'harebinder',
-        boss: true,
-        spawnAt: 8,
-      });
+    if (this.day >= 4) {
+      const bossReturns = this.returningQueue.some((e) => e.type === 'harebinder')
+        || g.factions.zombie.roster.some((e) => e.type === 'harebinder');
+      // A fresh Harebinder stalks the territory on Night 4 and again on Night 8
+      // if the first one was slain. A surviving boss simply returns as a veteran.
+      if ((this.day === 4 || this.day === 8) && !bossReturns) {
+        this.specialQueue.push({
+          faction: 'zombie',
+          type: 'harebinder',
+          boss: true,
+          spawnAt: 8,
+        });
+      }
+    }
+    if (this.day === 6) {
+      const marshalReturns = this.returningQueue.some((e) => e.faction === 'hunter' && e.type === 'marshal')
+        || g.factions.hunter.roster.some((e) => e.type === 'marshal');
+      // The Iron Marshal rides in on Night 6; if he survives dawn he joins the
+      // hunter roster as a veteran boss.
+      if (!marshalReturns) {
+        this.specialQueue.push({
+          faction: 'hunter',
+          type: 'marshal',
+          boss: true,
+          spawnAt: 8,
+        });
+      }
     }
   }
 
@@ -2445,7 +2770,7 @@ export class NightDirector {
       if (this.elapsed >= sp.spawnAt && this.activeCount < room) {
         this.specialQueue.splice(i, 1);
         if (sp.boss) {
-          this.game.spawnBoss(sp.type);
+          this.game.spawnBoss(sp.type, sp.faction);
           this.spawned++;
         } else {
           g_spawnSpecial(this.game, sp, this.day);
