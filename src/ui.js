@@ -2,8 +2,8 @@ import {
   FORMS, FORM_ORDER, DEFAULT_FORMS, MAX_DAYS, ANIMALS, MAX_TRUST,
   ALLY_EVOLVE_TRUST, TERRITORY_RADIUS,
   RARITIES, ALLY_ABILITIES,
-} from './config.js?v=20261222k';
-import { clamp } from './utils.js?v=20261222k';
+} from './config.js?v=20261222n';
+import { clamp } from './utils.js?v=20261222n';
 
 function $(id) {
   return document.getElementById(id);
@@ -147,6 +147,8 @@ export class UI {
       bannerTitle: $('banner-title'),
       bannerSub: $('banner-sub'),
       channelPrompt: $('channel-prompt'),
+      snareAlert: $('snare-alert'),
+      snareAlertTime: $('snare-alert-time'),
       channelAnimal: $('channel-animal'),
       channelCalm: $('channel-calm'),
       channelCorrupt: $('channel-corrupt'),
@@ -189,6 +191,7 @@ export class UI {
     this.cardEls = new Map();
     this.alliesSig = '';
     this.bannerTimer = null;
+    this.bannerPriority = false;
     this.damageTimer = null;
     this.lastDayText = '';
     this.lastPhase = '';
@@ -281,12 +284,15 @@ export class UI {
       card.dataset.form = id;
       card.style.setProperty('--form-color', form.css);
       card.style.setProperty('--form-glow', hexToRgba(form.glow, 0.36));
+      const autoOnSwitch = !!form.autoOnSwitch;
+      const chargeCount = autoOnSwitch ? 3 : 2;
+      const chargeTitle = autoOnSwitch ? 'Frost shards' : 'Ability charges';
       card.innerHTML = `
         <div class="fc-top">
           <span class="fc-key">${index + 1}</span>
           <span class="fc-swatch"></span>
           <span class="fc-name">${form.name}</span>
-          <span class="fc-charges" title="Ability charges"><i></i><i></i></span>
+          <span class="fc-charges" title="${chargeTitle}">${'<i></i>'.repeat(chargeCount)}</span>
         </div>
         <div class="fc-title">${form.title}</div>
         <div class="fc-ability">
@@ -466,8 +472,10 @@ export class UI {
         </div>
         <div class="lc-title">${form.title}</div>
         <div class="lc-line"><b>Passive</b> ${form.passives}</div>
-        <div class="lc-ability"><b>${form.abilityName}</b> — ${form.abilityDesc}</div>
-        <div class="lc-meta">Cooldown ${form.abilityCooldown}s · 2 charges</div>
+        <div class="lc-ability"><b>${form.abilityName}${form.autoOnSwitch ? ' (auto on switch)' : ''}</b> — ${form.abilityDesc}</div>
+        <div class="lc-meta">${form.autoOnSwitch
+          ? `Switch cooldown ${form.abilityCooldown}s · auto-cast + 3 frost shards`
+          : `Cooldown ${form.abilityCooldown}s · 2 charges`}</div>
         <div class="lc-slot-pick">
           <span>${pickLabel}</span>
           <button type="button" data-slot="0" title="Assign to Slot 1 (key 1)">1</button>
@@ -551,8 +559,8 @@ export class UI {
       }
     }
     this.el.marketSub.textContent = day >= 9
-      ? '"Last dawn before the final night. Choose well — this one is yours for good."'
-      : '"Dawn\'s wares, fresh for the road. Pick one — it stays with you."';
+      ? '"Last dawn before the final night. Pick one — you can change your pick until you press Continue."'
+      : '"Dawn\'s wares, fresh for the road. Pick one — you can change your pick until you press Continue."';
     if (this.el.marketAvatar) this.el.marketAvatar.innerHTML = marketSvg();
     this.el.rewardAllies.innerHTML = allyNotes
       .map((line) => `<div class="reward-ally-line">${line}</div>`)
@@ -589,16 +597,18 @@ export class UI {
 
   markMarketChosen(index) {
     this.marketChosen = index;
-    const cards = this.el.marketOffers.querySelectorAll('.market-card');
+    const cards = [...this.el.marketOffers.querySelectorAll('.market-card')];
     cards.forEach((card, i) => {
       const chosen = i === index;
       card.classList.toggle('chosen', chosen);
-      card.classList.toggle('passed', !chosen);
-      card.disabled = true;
+      card.classList.remove('passed');
+      card.disabled = false;
+      card.setAttribute('aria-pressed', chosen ? 'true' : 'false');
     });
+    const title = cards[index]?.querySelector('.mc-title')?.textContent || 'boon';
     this.el.btnReward.disabled = false;
     this.el.btnReward.textContent = `Continue to Night ${(this.marketDay || 1) + 1}`;
-    this.el.marketSub.textContent = '"A fine choice. That one is yours for good."';
+    this.el.marketSub.textContent = `"${title} selected — click another boon to change your pick; it is kept when you continue."`;
   }
 
   showVictory(stats, finalReward) {
@@ -652,10 +662,15 @@ export class UI {
 
   // -------------------------------------------------------------------- banner
 
-  banner(kicker, title, sub = '', duration = 3.2) {
+  banner(kicker, title, sub = '', duration = 3.2, priority = false) {
+    // Priority banners (like a newly unlocked bear) stay on top and are not
+    // overwritten by regular pop-up banners while they are on screen.
+    if (this.bannerPriority && !priority) return;
     this.el.bannerKicker.textContent = kicker;
     this.el.bannerTitle.textContent = title;
     this.el.bannerSub.textContent = sub;
+    this.bannerPriority = !!priority;
+    this.el.banner.classList.toggle('priority', !!priority);
     this.el.banner.classList.remove('hidden');
     requestAnimationFrame(() => this.el.banner.classList.add('show'));
     clearTimeout(this.bannerTimer);
@@ -666,7 +681,9 @@ export class UI {
 
   hideBanner() {
     clearTimeout(this.bannerTimer);
+    this.bannerPriority = false;
     this.el.banner.classList.remove('show');
+    this.el.banner.classList.remove('priority');
     setTimeout(() => {
       if (!this.el.banner.classList.contains('show')) this.el.banner.classList.add('hidden');
     }, 500);
@@ -808,8 +825,14 @@ export class UI {
     this.el.rotFlash.style.opacity = String(rotRatio * 0.45);
     let status = '';
     if (p.rootTimer > 0) status += `Snared ${p.rootTimer.toFixed(1)}s`;
+    const trapped = p.alive && g.state === 'playing' && p.rootTimer > 0;
+    this.el.snareAlert.classList.toggle('hidden', !trapped);
+    if (trapped) this.el.snareAlertTime.textContent = `${p.rootTimer.toFixed(1)}s`;
     if (p.rotTimer > 0) status += `${status ? ' · ' : ''}Rot ${p.rotTimer.toFixed(1)}s`;
     if (g.hasteTimer > 0) status += `${status ? ' · ' : ''}Pack Howl +28% hit speed ${g.hasteTimer.toFixed(1)}s`;
+    if (p.formId === 'polar' && p.polarStrikesLeft > 0) {
+      status += `${status ? ' · ' : ''}Frost shards ${p.polarStrikesLeft}`;
+    }
     if (status !== this.lastStatus) {
       this.lastStatus = status;
       this.el.hudStatus.textContent = status;
@@ -821,13 +844,27 @@ export class UI {
     for (const [id, entry] of this.cardEls) {
       const active = id === p.formId;
       entry.card.classList.toggle('active', active);
-      entry.cdFill.style.width = `${info.progress * 100}%`;
-      entry.cd.classList.toggle('ready', info.charges > 0);
-      entry.chargeEls.forEach((el, i) => {
-        el.classList.toggle('filled', i < info.charges);
-      });
-      const combo = !active && p.abilityCharges > 0 ? p.getActiveCombo(id) : null;
-      entry.card.classList.toggle('combo-ready', !!combo);
+      if (id === 'polar') {
+        const ps = p.getPolarSwitchInfo();
+        entry.cdFill.style.width = `${ps.progress * 100}%`;
+        entry.cd.classList.toggle('ready', ps.ready);
+        const shards = active ? p.polarStrikesLeft : (ps.ready ? 3 : 0);
+        entry.chargeEls.forEach((el, i) => {
+          el.classList.toggle('filled', i < shards);
+        });
+        const combo = !active && ps.ready ? p.getActiveCombo(id) : null;
+        entry.card.classList.toggle('combo-ready', !!combo);
+        entry.card.classList.toggle('cooling', !active && !ps.ready);
+      } else {
+        entry.cdFill.style.width = `${info.progress * 100}%`;
+        entry.cd.classList.toggle('ready', info.charges > 0);
+        entry.chargeEls.forEach((el, i) => {
+          el.classList.toggle('filled', i < info.charges);
+        });
+        const combo = !active && p.abilityCharges > 0 ? p.getActiveCombo(id) : null;
+        entry.card.classList.toggle('combo-ready', !!combo);
+        entry.card.classList.remove('cooling');
+      }
     }
 
     this._updateComboHint(g);
@@ -1032,10 +1069,13 @@ export class UI {
 
   _updateComboHint(g) {
     const p = g.player;
+    const polarEntryReady = p.activeForms.includes('polar')
+      && p.formId !== 'polar'
+      && p.getPolarSwitchInfo().ready;
     const active = g.state === 'playing' && !g.dayEnding && p.alive
       && p.lastAbilityForm
       && (g.time - p.lastAbilityAt) <= p.getComboWindow()
-      && p.abilityCharges > 0;
+      && (p.abilityCharges > 0 || polarEntryReady);
     if (!active) {
       if (this.comboSig !== '') {
         this.comboSig = '';
@@ -1047,6 +1087,11 @@ export class UI {
     const pairs = [];
     for (const id of p.activeForms) {
       if (id === p.lastAbilityForm || !FORMS[id]) continue;
+      if (id === 'polar') {
+        if (p.formId === 'polar' || !p.getPolarSwitchInfo().ready) continue;
+      } else if (p.abilityCharges <= 0) {
+        continue;
+      }
       const c = p.getActiveCombo(id);
       if (c) pairs.push(`${FORMS[id].name}: ${c.name}`);
     }
@@ -1134,6 +1179,7 @@ export class UI {
     this.lastStatus = '';
     this.lastBossHp = '';
     this.el.channelPrompt.classList.add('hidden');
+    this.el.snareAlert.classList.add('hidden');
     this.el.comboHint.classList.add('hidden');
     this.el.comboHint.innerHTML = '';
     this.el.bossBar.classList.add('hidden');

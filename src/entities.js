@@ -7,15 +7,15 @@ import {
   HARPOON_CARRIER_CHANCE, NIGHT_DURATION, MAX_FACTION_ROSTER,
   HUNTER_FAT_MAX, HUNTER_FAT_HP_MULT, HUNTER_FAT_DMG_MULT, HUNTER_FAT_SPEED_MULT,
   zombieTypePool, hunterTypePool, DNA_DROP_INFO,
-} from './config.js?v=20261222k';
+} from './config.js?v=20261222n';
 import {
   createHumanoidZombie, createHumanoidZombieBoss, createHumanoidHunter,
   createQuadruped, createBird, createBambooStalk, createDnaPickupModel,
   makeBar, makeLabel, disposeObject,
-} from './models.js?v=20261222k';
+} from './models.js?v=20261222n';
 import {
   TAU, clamp, lerp, damp, dampAngle, dist2D, rand, easeOutCubic, weighted, choice,
-} from './utils.js?v=20261222k';
+} from './utils.js?v=20261222n';
 
 const ICE_GEO = new THREE.IcosahedronGeometry(1, 0);
 ICE_GEO.userData.shared = true;
@@ -998,21 +998,26 @@ export class Hunter extends Enemy {
 
 export class Projectile {
   constructor(game, {
-    owner, x, y = 1.25, z, target, speed = 15, damage = 8, color = 0xffc56a,
-    effect = null, effectDuration = 1.5, radius = 0.2, scale = 1,
+    owner, x, y = 1.25, z, target, dirX = null, dirZ = null,
+    speed = 15, damage = 8, color = 0xffc56a,
+    effect = null, effectDuration = 1.5, freeze = 0, pierce = false, life = 4, radius = 0.2, scale = 1,
   }) {
     this.game = game;
     this.owner = owner;
     this.faction = owner?.faction || 'hunter';
+    this.friendly = !!(owner && owner.isPlayer);
     this.target = target;
     this.speed = speed;
     this.damage = damage;
     this.color = color;
     this.effect = effect;
     this.effectDuration = effectDuration;
+    this.freeze = freeze;
+    this.pierce = pierce;
+    this.hit = new Set();
     this.alive = true;
     this.radius = radius;
-    this.life = 4;
+    this.life = life;
     this.trailTimer = 0;
 
     const geo = new THREE.CylinderGeometry(0.035, 0.02, 0.7, 5);
@@ -1026,7 +1031,11 @@ export class Projectile {
     game.scene.add(this.group);
     this.dirX = 0;
     this.dirZ = 1;
-    if (target) {
+    if (dirX !== null && dirZ !== null) {
+      const d = Math.hypot(dirX, dirZ) || 1;
+      this.dirX = dirX / d;
+      this.dirZ = dirZ / d;
+    } else if (target) {
       const dx = target.group.position.x - x;
       const dz = target.group.position.z - z;
       const d = Math.hypot(dx, dz) || 1;
@@ -1058,6 +1067,36 @@ export class Projectile {
         { x: p.x, y: p.y, z: p.z },
         { count: 1, color: this.color, color2: 0xffffff, speed: 0.5, speedMin: 0.05, life: 0.22, size: 0.16, gravity: 0, up: 0, radius: 0.05, drag: 1 },
       );
+    }
+
+    // Friendly frost shards pierce forward, hitting and freezing enemies.
+    if (this.friendly) {
+      for (const e of g.enemies) {
+        if (!e.alive || this.hit.has(e)) continue;
+        const ep = e.group.position;
+        const hitR = (e.radius || 0.55) + this.radius + 0.25;
+        if (dist2D(p.x, p.z, ep.x, ep.z) < hitR) {
+          this.hit.add(e);
+          e.takeDamage(this.damage, {
+            knockback: 1.1,
+            dirX: this.dirX,
+            dirZ: this.dirZ,
+            stun: 0.12,
+            freezeBonus: false,
+          });
+          if (e.alive && this.freeze > 0) {
+            e.freeze(this.freeze);
+            g.fx.ring({ x: e.x, z: e.z }, { color: 0x9fe8ff, from: 0.25, to: 1.5, duration: 0.35, opacity: 0.8 });
+          }
+          g.fx.burst(
+            { x: ep.x, y: (e.height || 1.5) * 0.55, z: ep.z },
+            { count: 10, color: 0x9fe8ff, color2: 0xffffff, speed: 3.4, life: 0.4, size: 0.24, gravity: -1.0, up: 0.6, radius: 0.3 },
+          );
+          if (!this.pierce) { this.alive = false; return; }
+        }
+      }
+      if (Math.hypot(p.x, p.z) > 39) this.alive = false;
+      return;
     }
 
     // bamboo walls intercept shots

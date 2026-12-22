@@ -1,4 +1,4 @@
-import { clamp, weighted, shuffle } from './utils.js?v=20261222k';
+import { clamp, weighted, shuffle } from './utils.js?v=20261222n';
 
 export const MAX_DAYS = 10;
 export const TERRITORY_RADIUS = 31.5;
@@ -101,8 +101,9 @@ export const FORMS = {
     resist: 0.1,
     passives: 'Chill aura: slows nearby enemies.',
     abilityName: 'Glacial Roar',
-    abilityDesc: 'Freeze nearby enemies solid. Frozen prey takes extra damage.',
+    abilityDesc: 'Auto-casts when you switch into Polar: freezes nearby enemies, and your next 3 strikes fire freezing frost shards. Re-entry cooldown.',
     abilityCooldown: 6,
+    autoOnSwitch: true,
     morphDuration: 0.55,
     aura: 'frost',
     auraRadius: 5,
@@ -172,7 +173,7 @@ export const FORMS = {
     passives: 'Balanced guard: takes 18% less damage and swipes shove harder.',
     abilityName: 'Bamboo Grove',
     abilityDesc: 'Raise a ring of bamboo that heals friends inside and blocks enemies.',
-    abilityCooldown: 8,
+    abilityCooldown: 12,
     morphDuration: 0.58,
     aura: 'bamboo',
     claws: 0.95,
@@ -396,7 +397,7 @@ export const HARPOON_PULL_DURATION = 0.55;
 export const HARPOON_CARRIER_CHANCE = 0.38;
 
 // Survival timer: the night ends at dawn, not when the last enemy falls.
-export const NIGHT_DURATION = (day) => 40 + Math.min(day - 1, 9) * 3; // night 1: 40s, night 10: 67s
+export const NIGHT_DURATION = (day) => 30 + Math.min(day - 1, 9) * 2; // shorter nights: 30s to 48s
 // Standard flat health restored every dawn after surviving a night.
 export const DAWN_RECOVERY = 30;
 export const DUSK_DURATION = 1.6;
@@ -579,7 +580,7 @@ export const REWARDS = [
   },
   {
     id: 'frost', title: "Winter's Heart", rarity: 'epic', color: '#8fd3ef',
-    desc: "Gift of the Polar: Glacial Roar freezes for +1.2s and its chill aura reaches 1.6m further.",
+    desc: "Gift of the Polar: Glacial Roar and frost shards freeze longer (+1.2s effect) and its chill aura reaches 1.6m further.",
     apply: (game) => {
       game.player.polarFreezeBonus += 1.2;
       game.player.polarAuraBonus += 1.6;

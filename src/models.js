@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import {
   FORMS, DNA_DROP_INFO, HUNTER_FAT_MAX, HUNTER_FAT_SCALE_MULT,
-} from './config.js?v=20261222k';
-import { clamp, lerp, damp, easeInOutQuad } from './utils.js?v=20261222k';
+} from './config.js?v=20261222n';
+import { clamp, lerp, damp, easeInOutQuad } from './utils.js?v=20261222n';
 
 // ---------------------------------------------------------------------------
 // Shared helpers
@@ -385,6 +385,23 @@ export class BearModel {
     p.blackCrescent.visible = formId === 'black';
     p.slothChest.visible = sloth;
     p.ruff.visible = grizzly || sloth;
+
+    // The grizzly carries a much heavier hindquarter/back mass than the
+    // chest, giving the classic sloping bear silhouette; the other coats
+    // keep the balanced torso proportions.
+    if (grizzly) {
+      p.rump.scale.set(0.88, 0.68, 0.95);
+      p.rump.position.set(0, 1.16, -0.42);
+      p.chest.scale.set(0.63, 0.46, 0.76);
+      p.chest.position.set(0, 1.12, 0.36);
+      p.tail.position.set(0, 1.22, -1.43);
+    } else {
+      p.rump.scale.set(0.62, 0.5, 0.8);
+      p.rump.position.set(0, 1.12, -0.46);
+      p.chest.scale.set(0.76, 0.55, 0.84);
+      p.chest.position.set(0, 1.2, 0.28);
+      p.tail.position.set(0, 1.21, -1.23);
+    }
     // The ridge tufts poked through the back as dark slivers from behind;
     // the smooth shoulder silhouette reads cleaner without them.
     p.backTufts.visible = false;

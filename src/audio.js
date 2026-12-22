@@ -522,6 +522,11 @@ export class AudioEngine {
     this._noise({ dur: 0.24, gain: 0.075, type: 'bandpass', freq: 1100, freqEnd: 300, q: 1.0 });
   }
 
+  frostBolt() {
+    this._tone({ freq: 880, freqEnd: 1760, type: 'triangle', dur: 0.18, gain: 0.045 });
+    this._noise({ dur: 0.16, gain: 0.045, type: 'highpass', freq: 2200, freqEnd: 1200 });
+  }
+
   bossThrow() {
     this._tone({ freq: 165, freqEnd: 72, type: 'sawtooth', dur: 0.34, gain: 0.085, attack: 0.02 });
     this._noise({ dur: 0.42, gain: 0.095, type: 'bandpass', freq: 420, freqEnd: 1900, q: 1.0 });

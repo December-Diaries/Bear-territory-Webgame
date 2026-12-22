@@ -4,20 +4,20 @@ import {
   dailyWildAnimals, FORMS, DEFAULT_FORMS, DNA_DROP_INFO, FACTIONS,
   HARPOON_FIRST_DAY, HARPOON_SECOND_DAY, DUSK_DURATION, MAX_FACTION_ROSTER,
   ALLY_EVOLVE_TRUST, MAX_XP, HUNTER_FAT_MAX, zombieTypePool, rollMarketOffers, DAWN_RECOVERY,
-} from './config.js?v=20261222k';
+} from './config.js?v=20261222n';
 import {
   clamp, damp, dampAngle, easeOutCubic, lerp, smoothstep, rand, randInt, dist2D, TAU, weighted,
-} from './utils.js?v=20261222k';
-import { World } from './world.js?v=20261222k';
-import { FX } from './fx.js?v=20261222k';
-import { AudioEngine } from './audio.js?v=20261222k';
-import { Input } from './input.js?v=20261222k';
-import { Player } from './bear.js?v=20261222k';
+} from './utils.js?v=20261222n';
+import { World } from './world.js?v=20261222n';
+import { FX } from './fx.js?v=20261222n';
+import { AudioEngine } from './audio.js?v=20261222n';
+import { Input } from './input.js?v=20261222n';
+import { Player } from './bear.js?v=20261222n';
 import {
   Zombie, Hunter, WildAnimal, Ally, Rabbit, Bird, NightDirector,
   Projectile, BambooWall, DnaPickup,
-} from './entities.js?v=20261222k';
-import { UI } from './ui.js?v=20261222k';
+} from './entities.js?v=20261222n';
+import { UI } from './ui.js?v=20261222n';
 
 const DAY_TITLES = [
   'The First Night',
@@ -391,8 +391,16 @@ export class Game {
     this.state = 'loadout';
     this.ui.setMuted(this.muted);
     this.ui.showHud(false);
-    this.showLoadoutFor(1);
-    this.updateCamera(0, 'follow', true);
+    if (this.unlockedForms.length > 3) {
+      this.showLoadoutFor(1);
+      this.updateCamera(0, 'follow', true);
+    } else {
+      // Only the three starting forms — there is nothing to choose, so skip
+      // the loadout screen until a fourth form (Panda or Sloth) is unlocked.
+      this.selectedForms = [...DEFAULT_FORMS];
+      this.player.setActiveForms(this.selectedForms);
+      this.beginNight(1);
+    }
   }
 
   showLoadoutFor(day) {
@@ -416,17 +424,21 @@ export class Game {
     if (unique.length !== 3) return;
     this.selectedForms = unique;
     this.player.setActiveForms(unique);
-    this.ui.setActiveForms(unique);
+    this.beginNight(this.pendingNextDay || 1);
+  }
+
+  beginNight(day) {
+    this.ui.setActiveForms(this.selectedForms);
     this.ui.hideAllOverlays();
     this.ui.showHud(true);
     this.audio.init();
     this.audio.startAmbient();
     this.input.enabled = true;
     this.state = 'playing';
-    // Called from the Enter the Night button click, so pointer lock is allowed
-    // to engage and hide the cursor for gameplay.
+    // Called from a button click (Enter the Forest / Enter the Night /
+    // Continue), so pointer lock is allowed to engage for gameplay.
     this.input.requestLock();
-    this.startDay(this.pendingNextDay || 1);
+    this.startDay(day);
   }
 
   startDay(day) {
@@ -669,8 +681,15 @@ export class Game {
     this.fx.shake(0.3);
     this.audio.unlock();
     this.player.healQuiet(15);
+    this.ui.clearToasts();
     this.ui.toast(`${info.name} recovered — ${form.name} form unlocked! Pick it in the next loadout.`, 'gold', 5.2);
-    this.ui.banner('DNA recovered', `${form.name} unlocked`, `${form.title} — choose ${form.name} at the next night's loadout.`, 3.2);
+    this.ui.banner(
+      'DNA recovered',
+      `${form.name} unlocked`,
+      `${form.title} — choose ${form.name} at the next night's loadout.`,
+      4.4,
+      true,
+    );
   }
 
   onAllyDowned(ally) {
@@ -838,6 +857,34 @@ export class Game {
 
   getHasteMult() {
     return this.hasteTimer > 0 ? this.hasteMult : 1;
+  }
+
+  fireFrostShard(origin, facing, damage, freezeDuration) {
+    const dirX = Math.sin(facing);
+    const dirZ = Math.cos(facing);
+    const sx = origin.x + dirX * 1.1;
+    const sz = origin.z + dirZ * 1.1;
+    this.projectiles.push(new Projectile(this, {
+      owner: this.player,
+      x: sx,
+      y: 1.05,
+      z: sz,
+      dirX,
+      dirZ,
+      speed: 23,
+      damage,
+      color: 0x9fe8ff,
+      freeze: freezeDuration,
+      pierce: true,
+      life: 0.9,
+      radius: 0.42,
+      scale: 1.35,
+    }));
+    this.fx.burst(
+      { x: sx, y: 1.05, z: sz },
+      { count: 8, color: 0x9fe8ff, color2: 0xffffff, speed: 2.6, life: 0.32, size: 0.24, gravity: -0.4, up: 0.4, radius: 0.25 },
+    );
+    this.audio.frostBolt();
   }
 
   triggerWolfHowl(ally) {
@@ -1543,24 +1590,34 @@ export class Game {
   }
 
   chooseMarketOffer(index) {
-    if (this.state !== 'reward' || this.pendingReward) return;
+    if (this.state !== 'reward') return;
     const item = this.marketOffers?.[index];
     if (!item) return;
-    item.apply(this);
+    // Preview only — the boon is applied when Continue is pressed, so the
+    // player can switch between offers freely before confirming.
     this.pendingReward = item;
-    this.rewardsTaken.push(item.id);
+    this.audio.init();
     this.audio.click();
-    this.audio.reward();
     this.ui.markMarketChosen(index);
   }
 
   continueAfterReward() {
     if (this.state !== 'reward' || !this.pendingReward) return;
+    const chosen = this.pendingReward;
     const next = this.day + 1;
+    chosen.apply(this);
+    this.rewardsTaken.push(chosen.id);
     this.pendingReward = null;
     this.audio.init();
     this.audio.click();
-    this.showLoadoutFor(next);
+    this.audio.reward();
+    if (this.unlockedForms.length > 3) {
+      this.showLoadoutFor(next);
+      return;
+    }
+    this.selectedForms = [...DEFAULT_FORMS];
+    this.player.setActiveForms(this.selectedForms);
+    this.beginNight(next);
   }
 
   onPlayerDefeated() {

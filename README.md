@@ -58,9 +58,9 @@ switches with a full transformation, particles, shockwave rings, light pulse and
 | Form | Passive | Ability |
 | --- | --- | --- |
 | **Grizzly — Earthshaker** | Sturdy hide: 25% less damage | **Quake Slam** — AoE damage + stun |
-| **Polar — Winter's Breath** | Chill aura slows nearby enemies | **Glacial Roar** — freezes enemies; frozen enemies take +50% damage |
+| **Polar — Winter's Breath** | Chill aura slows nearby enemies | **Glacial Roar (auto on switch)** — switching into Polar freezes nearby enemies, starts its switch cooldown, and loads **3 freezing frost shards** into your next 3 swipes (shards fly forward, pierce and freeze). No manual ability. |
 | **Black Bear — Nightstep** | Fastest paws and quickest swipes | **Shadow Dash** — invulnerable dash hitting everything crossed |
-| **Panda — Bamboo Warden** | Balanced guard: 18% less damage, harder shoves | **Bamboo Grove** — ring of low-HP bamboo walls that *slowly* heal you and animals inside |
+| **Panda — Bamboo Warden** | Balanced guard: 18% less damage, harder shoves | **Bamboo Grove** — ring of low-HP bamboo walls that *slowly* heal you and animals inside (12s cooldown) |
 | **Sloth Bear — Drowsebringer** | Heavy paws: swipes briefly stun | **Drowsy Haze** — makes enemies drowsy, slowing movement and attacks |
 
 ### Unlocking forms
@@ -70,14 +70,25 @@ switches with a full transformation, particles, shockwave rings, light pulse and
 - Defeat the Poacher and walk over the dropped sample to unlock that form. Samples left on
   the ground are recovered automatically at dawn. A surviving DNA carrier falls back and
   returns the next night with its sample and more experience.
+- Unlocking a form shows a golden **priority banner** (`Panda unlocked` / `Sloth Bear
+  unlocked`) on the top visual layer above toasts and regular banners; other pop-ups and
+  messages shift below it and cannot overwrite it while it is showing.
 
 ### Ability charges, Combos and anti-spam
 
-- Every ability holds **2 charges**, shared across forms and recharged sequentially.
+- **Grizzly, Black, Panda and Sloth** abilities hold **2 charges**, shared across those
+  forms and recharged sequentially.
+- **Polar has no manual ability:** switching into Polar **auto-casts Glacial Roar**, starts
+  Polar's own **switch cooldown** (6s, shown on the card), and loads **3 frost shards** into
+  your next three swipes. Switching into Polar is blocked until that cooldown finishes, and
+  leaving Polar discards unused shards. It does not spend shared ability charges.
 - **Cooldowns are carried across form switches.** Morphing never resets charges or recharge
-  progress; the HUD tracks them on every chosen form card.
+  progress; the HUD tracks them on every chosen form card (Polar's card shows its switch
+  cooldown bar and 3 frost-shard pips).
 - Cast a **different** form's ability within the Combo window (4.5s) to trigger a Combo.
-  Combos add big radius/damage/status effects and a special callout.
+  Polar's auto-cast on switch also counts as its ability for combos — e.g. switch into
+  Polar then cast Grizzly for **Shatterquake**, or cast Panda then switch into Polar for
+  **Winter Grove**. Combos add big radius/damage/status effects and a special callout.
 - Repeating the **same** form's ability quickly is **strained**: 55% effect and +1.6s extra
   recharge, so spamming one skill is deliberately weaker than chaining two.
 
@@ -130,8 +141,10 @@ switches with a full transformation, particles, shockwave rings, light pulse and
   - Ranged hunters **circle at their preferred range** and fire with a **telegraphed aim
     line** that pulses brighter and turns red just before the straight, dodgeable bolt
     fires. Stunning or freezing them cancels the shot.
-  - **Trappers lob snare nets** at medium range. A snare roots the bear or an ally for 1.7s
-    (HUD shows `Snared`); you can still swipe, morph or shadow-dash free.
+  - **Trappers lob snare nets** at medium range. A snare roots the bear for 1.7s; when
+    caught you get a prominent **`Trapped! Immobilized`** alert with countdown, a danger
+    toast, floating `TRAPPED!` text and HUD status (`Snared`). You can still swipe, morph or
+    shadow-dash free.
   - They still target you, your allies and wildlife, keep their distance, poach animals to
     become well-fed veterans, and block shots against bamboo walls. Hunters and zombies are
     **not hostile to each other** — both factions only want the bear's territory.
@@ -175,17 +188,20 @@ white arrow is you, pointing in your facing direction; the outer ring marks your
 
 ## How a night works
 
-1. Before every night, pick **three forms** in the loadout screen. Only unlocked forms are
-   shown as cards, so the starting three fill a clean three-card row; hidden forms sit in a
-   slim unlock note. When four or five forms are unlocked the cards wrap at **three per
-   row** (for example 3 above and 2 below, centered) instead of cramming into one row.
+1. With only the three starting forms, the loadout screen is **skipped** — Enter the
+   Forest drops you straight into Night 1 and dawns continue directly to the next night.
+   Once a fourth form (Panda or Sloth Bear) is unlocked, the loadout screen appears before
+   each night so you can pick **three forms** from the unlocked pool. Unlocked forms are
+   shown as cards; locked ones sit in a slim unlock note, and four or five forms wrap at
+   **three per row** (for example 3 above and 2 below, centered) instead of cramming into
+   one row.
    Slots are assigned explicitly: **click a form card, then press `1`, `2`, or `3`** (or
    click the slot buttons that appear on the selected card) to put it in that battle slot.
    Assigning a slotted form to another slot swaps them; assigning an unassigned form
    replaces that slot's occupant. Three slots are always filled. In battle, keys `1/2/3`
    switch straight to those slots, matching the numbers shown on the HUD form cards.
 2. Dusk settles for 1.6s, then night falls and the survival timer starts:
-   **40s on Night 1, up to 67s on Night 10**.
+   **30s on Night 1, up to 48s on Night 10**.
 3. The Night Director keeps pressure on from both factions (with active caps and spawn
    pacing that ramp up). Faction members alive at dawn retreat, get +1 XP and join next
    night's returning roster.
@@ -220,8 +236,9 @@ white arrow is you, pointing in your facing direction; the outer ring marks your
    damage), **Swirl Lollipop** (Rare: +10% hit speed, +5% speed), **Trail Mix** (Rare:
    allies +10% damage/health), **Cool Sunglasses** (Epic: heal 10 health every 10s),
    **Golden Lollipop** (Legendary: +18% hit speed, +12% damage, +10 max health) and
-   **Moonstone Charm** (Legendary: +25% ability recharge, +20 max health). Pick one;
-   Continue unlocks once you choose, then the next loadout opens.
+   **Moonstone Charm** (Legendary: +25% ability recharge, +20 max health). Pick one — you
+   can keep changing your selection until you press **Continue**; the boon is only applied
+   at that moment. Continue then opens the next night (or loadout if 4+ forms are unlocked).
 7. Survive Night 10 to win (the final dawn still grants a last gift of the forest). Lose
    all health at any time and the run ends. Pause, defeat and victory screens all offer
    **Return to Menu**, which resets the run cleanly back to the title screen.
@@ -286,6 +303,30 @@ edge with shared cooldown, telegraphed aim lifecycles, scout bolt firing, trappe
 projectiles rooting the player with movement blocked until expiry; zombie bite Rot damage
 and HUD/overlay, zombie surge spawns with speed timer and HUD tag; and a full 10-night soak
 through to victory with no console errors.
+
+Latest abilities/unlock pass verified: switching into Polar auto-casts Glacial Roar (nearby
+enemies frozen, shared charges untouched, 6s switch cooldown, 3 frost shards); pressing the
+ability key in Polar does nothing but shows the hint; 4 swipes launched only 3 friendly
+piercing shards which froze both enemies in line; switching back before cooldown was blocked
+with a toast, then allowed after 6s; switching back to polar re-armed 3 shards; polar→grizzly
+auto-combo fired and incremented the combo counter. Marketman selection can be changed
+repeatedly (stats unchanged, `rewardsTaken` empty until Continue, all cards stay enabled)
+and applies exactly once on Continue. Unlocking Panda cleared old toasts, showed the priority
+banner on top (`z-index 60` > toasts `40`), skipped regular banners, and shifted toasts below
+the banner. A trapper snare showed the `Trapped! Immobilized` alert + danger toast + floating
+`TRAPPED!` + HUD countdown, all clearing when the root expired. No console errors.
+
+Loadout-skip pass verified: with only the three starting forms, **Enter the Forest** goes
+straight into active gameplay (no loadout screen), and after choosing a Marketman boon
+**Continue** starts the next night directly. After unlocking Panda/Sloth (`unlockedForms`
+> 3) the loadout appears before the next night; tests also verified forced 4-form unlock
+shows the loadout normally. No console errors.
+
+Balance/model pass verified: nights now run **30s on Night 1 up to 48s on Night 10** (down
+from 40–67s); the Grizzly rig has a visibly larger back/rump mass (0.88×0.68×0.95) than its
+chest (0.63×0.46×0.76), with the tail moved back to match, while other forms keep the
+original proportions; and Panda's **Bamboo Grove** ability cooldown increased from 8s to
+**12s**. Full 10-night soak still reaches victory with no console errors.
 
 Title menu pass verified: the title screen is now just the BEARHOLD title, subtitle,
 short lore and two buttons — a classy sapphire-blue white-text **Enter the Forest** button

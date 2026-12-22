@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Bearhold — Keeper of the Wilds</title>
-  <link rel="stylesheet" href="./styles.css?v=20261222k" />
+  <link rel="stylesheet" href="./styles.css?v=20261222n" />
   <script type="importmap">
     { "imports": { "three": "./vendor/three.module.js" } }
   </script>
@@ -88,6 +88,10 @@
 
       <div id="toasts"></div>
 
+      <div id="snare-alert" class="snare-alert hidden" role="status">
+        <b>Trapped!</b> Immobilized by a snare — <span id="snare-alert-time">1.7s</span>
+      </div>
+
       <div id="channel-prompt" class="hidden">
         <div class="channel-text">Hold <kbd>E</kbd> to soothe the <span id="channel-animal">Wolf</span></div>
         <div class="channel-bars">
@@ -160,7 +164,7 @@
           <section class="help-card">
             <h3>The Goal</h3>
             <p>Hold the territory for <b>ten nights</b>. Survive each night's timer until dawn — enemies fall back and return stronger tomorrow.</p>
-            <p>At every dawn you recover a standard <b>+30 health</b> (capped at your maximum), then the <b>Marketman</b> offers three permanent boons with <b>Common, Rare, Epic or Legendary</b> rarity. Pick one — for example <b>Cool Sunglasses</b> (Epic) heal 10 health every 10 seconds.</p>
+            <p>At every dawn you recover a standard <b>+30 health</b> (capped at your maximum), then the <b>Marketman</b> offers three permanent boons with <b>Common, Rare, Epic or Legendary</b> rarity. Pick one and change it until you press Continue — for example <b>Cool Sunglasses</b> (Epic) heal 10 health every 10 seconds.</p>
           </section>
           <section class="help-card help-controls">
             <h3>Controls</h3>
@@ -177,10 +181,10 @@
           </section>
           <section class="help-card">
             <h3>Forms &amp; Combos</h3>
-            <p>Choose <b>3 forms</b> before each night. Chain a <b>different</b> form's ability inside the combo window for a stronger Combo; repeating the same form is strained and weaker.</p>
+            <p>You start with three forms and go straight into the night — the loadout screen appears once you unlock a fourth form. Choose <b>3 forms</b> before each night, then chain a <b>different</b> form's ability inside the combo window for a stronger Combo; repeating the same form is strained and weaker.</p>
             <ul class="help-list">
               <li><b>Grizzly</b> — Quake Slam: AoE damage and stun.</li>
-              <li><b>Polar</b> — Glacial Roar: freezes enemies; frozen prey takes +50% damage.</li>
+              <li><b>Polar</b> — Glacial Roar auto-casts when you switch in (with a switch cooldown), freezing nearby enemies; your next 3 swipes fire freezing frost shards.</li>
               <li><b>Black Bear</b> — Shadow Dash: invulnerable pass-through strike.</li>
               <li><b>Panda</b> — Bamboo Grove: walls that heal friends inside. Unlock from a DNA Poacher (Night 2+).</li>
               <li><b>Sloth Bear</b> — Drowsy Haze: slows movement and attacks. Unlock from a DNA Poacher (Night 3+).</li>
@@ -206,7 +210,7 @@
           </section>
           <section class="help-card">
             <h3>The Hunters</h3>
-            <p>A coordinated militia: scouts and poachers fire telegraphed bolts you can sidestep, trappers lay snares, and wardens are armoured bruisers.</p>
+            <p>A coordinated militia: scouts and poachers fire telegraphed bolts you can sidestep, trappers lay snares that briefly immobilize you (watch for the Trapped! alert), and wardens are armoured bruisers.</p>
             <p>They poach wildlife too — a well-fed hunter returns fatter and tougher the next night. Defeat DNA Poachers and collect their sample to unlock new forms.</p>
           </section>
         </div>
@@ -312,6 +316,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261222k"></script>
+  <script type="module" src="./src/main.js?v=20261222n"></script>
 </body>
 </html>
