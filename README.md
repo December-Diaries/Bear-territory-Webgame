@@ -156,11 +156,16 @@ switches with a full transformation, particles, shockwave rings, light pulse and
     0.68s spin-up telegraph he fires a 16-round burst (0.075s spacing, 6 damage/round before
     day scaling) in a straight stream you can sidestep, then cools down ~2.7–3.7s while
     circling on horseback. His health bar is labelled **Hunter Boss**.
-    - **Minion — Marshal's Executioner:** spawns beside him. It ignores the bear and cycles
-      through your living allies **one by one**: a 0.55s harpoon wind-up drags an ally in,
-      then it closes and kills that ally in **one melee strike** (`EXECUTED!`), moving to the
-      next. When every ally has fallen (or it is slain / the Marshal dies / dawn breaks) the
-      Executioner **despawns** with a golden puff and a notification.
+    - **Minion — Marshal's Executioner:** spawns beside him and **never despawns**. It
+      ignores the bear and cycles through your living allies **one by one** with a 0.55s
+      harpoon wind-up that drags the target in, then closes and kills it in **one melee
+      strike** (`EXECUTED!`). Once all allies have fallen it turns on the **infected zombies
+      on the field** (non-boss), harpooning and executing each one in turn, staying alive
+      and idle between waves (returning next night in the hunter survivor roster if alive
+      at dawn). He is never auto-despawned — even if the Marshal dies. If he executes
+      **more than 5 zombies** in a night, the next night's first hunter squad brings
+      **extra hunters** (+1 at 6 kills, +2 at 9, +3 at 12, up to +4 at 15) to back the
+      Marshal.
   - They still target you, your allies and wildlife, keep their distance, poach animals to
     become well-fed veterans, and block shots against bamboo walls. Hunters and zombies are
     **not hostile to each other** — both factions only want the bear's territory.
@@ -367,9 +372,17 @@ model plus one `Marshal's Executioner` minion and triggers the 4.2s cutscene, ti
 fade, cinematic camera and `hunterBossEntry()` sound. After the cutscene his stationary
 minigun burst fired 16 straight bullets and drained 85 HP from a stationary 5000-HP bear in
 one pass. The Executioner cast harpoons, hooked and executed all three stationary test allies
-one by one (`downedToday` set for each) and despawned immediately afterward. Killing the
-Marshal showed his Hunter Boss death banner/toast, cleared the boss bar and stats. No console
+one by one (`downedToday` set for each); killing the Marshal kept the Executioner alive and
+showed his Hunter Boss death banner/toast while clearing the boss bar and stats. No console
 errors.
+
+Executioner/zombie pass verified: after executing all 3 stationary allies, the Executioner
+harpooned (drag pull observed) and executed 6 stationary infected zombies one by one, stayed
+alive with no targets (no despawn), counted `executionerZombieKills = 6`, and included the
+Executioner in the hunter survivor roster at dawn. Finish-day set `hunterReinforcements = 1`
+and added the extra-hunters note; the next night's first hunter squad spawned +1 bonus hunter
+(3+ total), consumed the reinforcement flag and showed the bonus toast. A 5-kill count gave
+0 reinforcements. No console errors.
 
 Trapped/Merchant polish verified: the `TRAPPED! Immobilized by a snare` alert is much
 larger (18px body, 28px TRAPPED! heading, 20px countdown, 2px danger border, larger
