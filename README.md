@@ -355,6 +355,12 @@ projectiles (scaled 1.35) with `coneRadius: 1.85`, segment-swept hit detection a
 trails — test enemies 0.5m and 1.6m off the center line were both hit and frozen, while an
 enemy far outside the cone took no shard damage. No console errors.
 
+Defeat restart verified: the defeat screen now has a **Restart Night** button (primary)
+alongside Rise Again (full run restart) and Return to Menu. It revives the bear at full
+health, resets the current night from dusk with the same day number, clears the failed
+night's enemies/projectiles, respawns the current roster allies and preserves unlocked
+forms, selected forms, permanent boons and Merchant rewards. No console errors.
+
 Hunter boss pass verified: Night 6's `specialQueue` spawns `marshal` (Hunter Boss bar title
 and name, gold minimap ring); spawning him creates the white-horse / cowboy-hat / minigun
 model plus one `Marshal's Executioner` minion and triggers the 4.2s cutscene, title card
